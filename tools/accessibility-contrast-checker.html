@@ -1,0 +1,251 @@
+<!-- =========================================================================
+     Project Taste — tools/accessibility-contrast-checker.html
+     WCAG 2.1 contrast ratio checker with AA/AAA badges & auto-fix helper.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-universal-access"></i></div>
+  <div class="tool-header-text">
+    <h1>Accessibility Contrast Checker</h1>
+    <p>Verify foreground/background WCAG 2.1 contrast ratios for AA and AAA compliance.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="acc-pickers">
+    <div class="field">
+      <label class="field-label" for="acc-fg-hex">Text / Foreground</label>
+      <div class="toolbar" style="margin:0">
+        <input id="acc-fg" type="color" value="#0f172a" class="acc-color">
+        <input id="acc-fg-hex" class="input-taste" type="text" value="#0f172a" maxlength="7"
+          style="width:110px;font-family:var(--font-mono)" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="acc-bg-hex">Background</label>
+      <div class="toolbar" style="margin:0">
+        <input id="acc-bg" type="color" value="#f8fafc" class="acc-color">
+        <input id="acc-bg-hex" class="input-taste" type="text" value="#f8fafc" maxlength="7"
+          style="width:110px;font-family:var(--font-mono)" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="field" style="display:flex;align-items:flex-end;gap:var(--sp-2)">
+      <button class="btn-taste btn-taste-secondary" data-act="swap">
+        <i class="bi bi-arrow-left-right"></i> Swap
+      </button>
+      <button class="btn-taste btn-taste-primary" data-act="autofix">
+        <i class="bi bi-magic"></i> Auto-Fix AA
+      </button>
+    </div>
+  </div>
+
+  <div class="acc-score-row">
+    <div class="acc-ratio-box">
+      <span class="acc-ratio-label">Contrast Ratio</span>
+      <strong id="acc-ratio" class="acc-ratio-val">—</strong>
+    </div>
+    <div id="acc-badges" class="acc-badges"></div>
+  </div>
+
+  <div id="acc-preview" class="acc-preview">
+    <h2>Large Heading (24px Bold)</h2>
+    <p>Normal body text (16px) — Good contrast ensures your interface remains readable across lighting conditions and displays.</p>
+    <span class="acc-pill">UI Component / Badge</span>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy CSS Pair
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+</div>
+
+<style>
+  .acc-pickers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-4);
+    margin-bottom: var(--sp-4);
+  }
+  .acc-color {
+    width: 40px;
+    height: 38px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  .acc-score-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--sp-4);
+    align-items: center;
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    margin-bottom: var(--sp-4);
+  }
+  .acc-ratio-box { display: grid; gap: 2px; }
+  .acc-ratio-label { font-size: var(--fs-xs); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .acc-ratio-val { font-family: var(--font-mono); font-size: var(--fs-2xl); color: var(--text); }
+  .acc-badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--sp-2);
+  }
+  .acc-badge {
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .acc-badge.pass { background: var(--badge-new-bg); color: var(--badge-new-text); }
+  .acc-badge.fail { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .acc-preview {
+    padding: var(--sp-5);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+  }
+  .acc-preview h2 { margin: 0 0 var(--sp-2); font-size: 24px; font-weight: 700; }
+  .acc-preview p  { margin: 0 0 var(--sp-3); font-size: 16px; line-height: 1.5; }
+  .acc-pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1.5px solid currentColor;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (max-width: 640px) {
+    .acc-score-row { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['accessibility-contrast-checker'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var fgEl = $('#acc-fg', root);
+    var fgHexEl = $('#acc-fg-hex', root);
+    var bgEl = $('#acc-bg', root);
+    var bgHexEl = $('#acc-bg-hex', root);
+    var ratioEl = $('#acc-ratio', root);
+    var badgesEl = $('#acc-badges', root);
+    var previewEl = $('#acc-preview', root);
+
+    function hexToRgb(hex) {
+      var n = parseInt(hex.slice(1), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function luminance(rgb) {
+      var a = [rgb.r, rgb.g, rgb.b].map(function (v) {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    }
+
+    function contrast(hex1, hex2) {
+      var l1 = luminance(hexToRgb(hex1));
+      var l2 = luminance(hexToRgb(hex2));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function render() {
+      var fg = fgEl.value;
+      var bg = bgEl.value;
+      var r = contrast(fg, bg);
+
+      ratioEl.textContent = r.toFixed(2) + ' : 1';
+      previewEl.style.color = fg;
+      previewEl.style.background = bg;
+
+      var checks = [
+        { label: 'AA Normal (4.5:1)', ok: r >= 4.5 },
+        { label: 'AA Large (3:1)',    ok: r >= 3.0 },
+        { label: 'AAA Normal (7:1)',  ok: r >= 7.0 },
+        { label: 'AAA Large (4.5:1)', ok: r >= 4.5 }
+      ];
+
+      badgesEl.innerHTML = '';
+      checks.forEach(function (c) {
+        badgesEl.appendChild(el('div', { class: 'acc-badge ' + (c.ok ? 'pass' : 'fail') }, [
+          el('span', { text: c.label }),
+          el('span', { text: c.ok ? 'PASS' : 'FAIL' })
+        ]));
+      });
+    }
+
+    function autoFix() {
+      var bg = bgEl.value;
+      var bgLum = luminance(hexToRgb(bg));
+      var target = bgLum > 0.45 ? { r: 0, g: 0, b: 0 } : { r: 255, g: 255, b: 255 };
+      var cur = hexToRgb(fgEl.value);
+
+      for (var step = 1; step <= 40; step++) {
+        var t = step / 40;
+        var nr = Math.round(cur.r + (target.r - cur.r) * t);
+        var ng = Math.round(cur.g + (target.g - cur.g) * t);
+        var nb = Math.round(cur.b + (target.b - cur.b) * t);
+        var cand = '#' + [nr, ng, nb].map(function (c) { return c.toString(16).padStart(2, '0'); }).join('');
+        if (contrast(cand, bg) >= 4.6) {
+          fgEl.value = cand;
+          fgHexEl.value = cand;
+          render();
+          Taste.toast('Adjusted foreground to meet WCAG AA', 'success');
+          return;
+        }
+      }
+    }
+
+    Taste.on(fgEl, 'input', function () { fgHexEl.value = fgEl.value; render(); });
+    Taste.on(bgEl, 'input', function () { bgHexEl.value = bgEl.value; render(); });
+    Taste.on(fgHexEl, 'change', function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(fgHexEl.value.trim())) { fgEl.value = fgHexEl.value.trim(); render(); }
+    });
+    Taste.on(bgHexEl, 'change', function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(bgHexEl.value.trim())) { bgEl.value = bgHexEl.value.trim(); render(); }
+    });
+
+    var actions = {
+      swap: function () {
+        var tmp = fgEl.value;
+        fgEl.value = bgEl.value; fgHexEl.value = bgEl.value;
+        bgEl.value = tmp; bgHexEl.value = tmp;
+        render();
+      },
+      autofix: autoFix,
+      copy: function () {
+        Taste.copy('color: ' + fgEl.value + ';\nbackground-color: ' + bgEl.value + ';');
+      },
+      reset: function () {
+        fgEl.value = '#0f172a'; fgHexEl.value = '#0f172a';
+        bgEl.value = '#f8fafc'; bgHexEl.value = '#f8fafc';
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+
+    render();
+  };
+</script>
