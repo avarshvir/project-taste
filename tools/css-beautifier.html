@@ -1,0 +1,261 @@
+<!-- =========================================================================
+     Project Taste — tools/css-beautifier.html
+     Zero-dependency CSS formatter & beautifier.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-filetype-css"></i></div>
+  <div class="tool-header-text">
+    <h1>CSS Beautifier</h1>
+    <p>Format and indent minified or messy CSS stylesheets with nested @-rule support.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cb-indent" style="margin:0 var(--sp-1) 0 0">Indent</label>
+    <select id="cb-indent" class="select-taste" style="width:auto">
+      <option value="2" selected>2 spaces</option>
+      <option value="4">4 spaces</option>
+      <option value="tab">Tab</option>
+    </select>
+
+    <label class="check-inline">
+      <input type="checkbox" id="cb-blankline" checked>
+      Blank line between rules
+    </label>
+  </div>
+
+  <div id="cb-status" class="cb-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="cb-input">
+        Input CSS <span class="field-hint">Drop a .css file here</span>
+      </label>
+      <textarea id="cb-input" class="textarea-taste" rows="14"
+        placeholder=".card{display:flex;gap:12px;padding:16px;}" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="cb-output">Beautified CSS</label>
+      <textarea id="cb-output" class="textarea-taste" rows="14"
+        placeholder="Formatted CSS appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format">
+      <i class="bi bi-stars"></i> Beautify CSS
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="cb-stats"></div>
+</div>
+
+<style>
+  .cb-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .cb-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .cb-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['css-beautifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var indentEl = $('#cb-indent', root);
+    var blankEl = $('#cb-blankline', root);
+    var statusEl = $('#cb-status', root);
+    var inputEl = $('#cb-input', root);
+    var outputEl = $('#cb-output', root);
+    var statsEl = $('#cb-stats', root);
+
+    var SAVE_KEY = 'tool:css-beautifier:state';
+
+    var SAMPLE = '/* Card layout */:root{--accent:#0284c7;--radius:10px;}.card{display:flex;flex-direction:column;gap:12px;padding:16px 20px;border:1px solid #e2e8f0;border-radius:var(--radius);background:#fff;}.card:hover,.card:focus-within{border-color:var(--accent);}@media (max-width:768px){.card{padding:12px;}}';
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'cb-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function beautifyCss(src, indentStr, addBlank) {
+      var out = [];
+      var buf = '';
+      var depth = 0;
+      var i = 0;
+      var len = src.length;
+      var quote = '';
+
+      function flushLine(extra) {
+        var text = buf.trim().replace(/\s+/g, ' ');
+        buf = '';
+        if (text) {
+          out.push(indentStr.repeat(depth) + text + (extra || ''));
+        }
+      }
+
+      while (i < len) {
+        var ch = src[i];
+        var next = src[i + 1];
+
+        if (quote) {
+          buf += ch;
+          if (ch === '\\' && next) { buf += next; i += 2; continue; }
+          if (ch === quote) quote = '';
+          i++;
+          continue;
+        }
+
+        if (ch === '"' || ch === "'") {
+          quote = ch;
+          buf += ch;
+          i++;
+          continue;
+        }
+
+        if (ch === '/' && next === '*') {
+          flushLine();
+          var end = src.indexOf('*/', i + 2);
+          var comment = end === -1 ? src.slice(i) : src.slice(i, end + 2);
+          out.push(indentStr.repeat(depth) + comment.trim());
+          i = end === -1 ? len : end + 2;
+          continue;
+        }
+
+        if (ch === '{') {
+          var header = buf.trim().replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ');
+          buf = '';
+          out.push(indentStr.repeat(depth) + header + ' {');
+          depth++;
+          i++;
+          continue;
+        }
+
+        if (ch === ';') {
+          var decl = buf.trim().replace(/\s+/g, ' ').replace(/\s*:\s*/, ': ');
+          buf = '';
+          if (decl) out.push(indentStr.repeat(depth) + decl + ';');
+          i++;
+          continue;
+        }
+
+        if (ch === '}') {
+          var tail = buf.trim().replace(/\s+/g, ' ');
+          buf = '';
+          if (tail) out.push(indentStr.repeat(depth) + tail.replace(/\s*:\s*/, ': ') + ';');
+          depth = Math.max(0, depth - 1);
+          out.push(indentStr.repeat(depth) + '}');
+          if (addBlank && depth === 0) out.push('');
+          i++;
+          continue;
+        }
+
+        buf += ch;
+        i++;
+      }
+
+      flushLine();
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      [
+        ['bi-list-ol', output.split('\n').length + ' lines'],
+        ['bi-file-earmark', 'In: ' + Taste.bytes(new Blob([input]).size)],
+        ['bi-file-earmark-check', 'Out: ' + Taste.bytes(new Blob([output]).size)]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var indentStr = indentEl.value === 'tab' ? '\t' : ' '.repeat(parseInt(indentEl.value, 10) || 2);
+      var formatted = beautifyCss(raw, indentStr, blankEl.checked);
+      outputEl.value = formatted;
+      updateStats(raw, formatted);
+      showStatus('ok', 'Beautified CSS (' + formatted.split('\n').length + ' lines).');
+      Taste.store.set(SAVE_KEY, {
+        input: raw,
+        indent: indentEl.value,
+        blank: blankEl.checked
+      });
+    }
+
+    var actions = {
+      format: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('beautified.css', outputEl.value, 'text/css')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'change', 'select, input[type="checkbox"]', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      indentEl.value = saved.indent || '2';
+      blankEl.checked = saved.blank !== false;
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
