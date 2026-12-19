@@ -1,0 +1,226 @@
+<!-- =========================================================================
+     Project Taste — tools/html-minifier.html
+     Zero-dependency HTML minifier preserving <pre>/<script>/<style>/<textarea>.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrows-collapse"></i></div>
+  <div class="tool-header-text">
+    <h1>HTML Minifier</h1>
+    <p>Compress HTML by removing comments and collapsing unnecessary whitespace safely.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="check-inline">
+      <input type="checkbox" id="hm-strip-comments" checked>
+      Remove HTML comments
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="hm-collapse-between" checked>
+      Collapse space between tags
+    </label>
+  </div>
+
+  <div id="hm-status" class="hm-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="hm-input">
+        Input HTML <span class="field-hint">Drop an .html file here</span>
+      </label>
+      <textarea id="hm-input" class="textarea-taste" rows="14"
+        placeholder="Paste HTML to minify…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="hm-output">Minified HTML</label>
+      <textarea id="hm-output" class="textarea-taste" rows="14"
+        placeholder="Minified HTML appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="minify">
+      <i class="bi bi-arrows-collapse"></i> Minify HTML
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="hm-stats"></div>
+</div>
+
+<style>
+  .hm-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .hm-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .hm-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['html-minifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var commentsEl = $('#hm-strip-comments', root);
+    var betweenEl = $('#hm-collapse-between', root);
+    var statusEl = $('#hm-status', root);
+    var inputEl = $('#hm-input', root);
+    var outputEl = $('#hm-output', root);
+    var statsEl = $('#hm-stats', root);
+
+    var SAVE_KEY = 'tool:html-minifier:state';
+
+    var SAMPLE = [
+      '\x3c!DOCTYPE html\x3e',
+      '\x3chtml lang="en"\x3e',
+      '  \x3chead\x3e',
+      '    \x3cmeta charset="UTF-8" /\x3e',
+      '    \x3ctitle\x3eProject Taste\x3c/title\x3e',
+      '  \x3c/head\x3e',
+      '  \x3cbody\x3e',
+      '    \x3c!-- Hero section --\x3e',
+      '    \x3csection class="hero"\x3e',
+      '      \x3ch1\x3eHello Developer\x3c/h1\x3e',
+      '      \x3cp\x3eMinified    whitespace   stays clean.\x3c/p\x3e',
+      '    \x3c/section\x3e',
+      '  \x3c/body\x3e',
+      '\x3c/html\x3e'
+    ].join('\n');
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'hm-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function minifyHtml(src, stripComments, collapseBetween) {
+      var html = String(src || '');
+      var rawBlocks = [];
+
+      // Preserve <pre>, <textarea>, <script>, <style> untouched
+      var rawRe = new RegExp('\x3c(pre|textarea|script|style)(\\b[^\x3e]*)?\x3e([\\s\\S]*?)\x3c\\/\\1\x3e', 'gi');
+      html = html.replace(rawRe, function (match) {
+        var idx = rawBlocks.push(match) - 1;
+        return '__HM_RAW_' + idx + '__';
+      });
+
+      if (stripComments) {
+        html = html.replace(/\x3c!--(?!\[if)[\s\S]*?--\x3e/g, '');
+      }
+
+      html = html
+        .replace(/\s+/g, ' ')
+        .replace(/\s+\/\x3e/g, '/\x3e')
+        .replace(/\s+\x3e/g, '\x3e');
+
+      if (collapseBetween) {
+        html = html.replace(/\x3e\s+\x3c/g, '\x3e\x3c');
+      }
+
+      return html.trim().replace(/__HM_RAW_(\d+)__/g, function (_, idx) {
+        return rawBlocks[Number(idx)];
+      });
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      var inBytes = new Blob([input]).size;
+      var outBytes = new Blob([output]).size;
+      var saved = Math.max(0, inBytes - outBytes);
+      var pct = inBytes > 0 ? ((saved / inBytes) * 100).toFixed(1) : '0.0';
+
+      [
+        ['bi-file-earmark', 'In: ' + Taste.bytes(inBytes)],
+        ['bi-file-earmark-zip', 'Out: ' + Taste.bytes(outBytes)],
+        ['bi-graph-down-arrow', 'Saved: ' + Taste.bytes(saved) + ' (' + pct + '%)']
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var min = minifyHtml(raw, commentsEl.checked, betweenEl.checked);
+      outputEl.value = min;
+      updateStats(raw, min);
+      showStatus('ok', 'HTML minified successfully.');
+      Taste.store.set(SAVE_KEY, {
+        input: raw,
+        comments: commentsEl.checked,
+        between: betweenEl.checked
+      });
+    }
+
+    var actions = {
+      minify: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('index.min.html', outputEl.value, 'text/html')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'change', 'input[type="checkbox"]', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      commentsEl.checked = saved.comments !== false;
+      betweenEl.checked = saved.between !== false;
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
