@@ -1,0 +1,195 @@
+<!-- =========================================================================
+     Project Taste — tools/tailwind-playground.html
+     Sandboxed live Tailwind CSS utility class playground.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-wind"></i></div>
+  <div class="tool-header-text">
+    <h1>Tailwind Playground</h1>
+    <p>Prototype Tailwind CSS utility markup with an isolated live preview and responsive widths.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="tw-preset" style="margin:0 var(--sp-1) 0 0">Snippet</label>
+    <select id="tw-preset" class="select-taste" style="width:auto">
+      <option value="card" selected>Feature Card</option>
+      <option value="buttons">Button Group</option>
+      <option value="alert">Status Banner</option>
+      <option value="pricing">Pricing Card</option>
+    </select>
+
+    <div class="seg" style="margin:0 0 0 auto">
+      <button class="seg-btn is-active" type="button" data-vp="100%">Full</button>
+      <button class="seg-btn" type="button" data-vp="768px">Tablet</button>
+      <button class="seg-btn" type="button" data-vp="375px">Mobile</button>
+    </div>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="tw-input">Tailwind HTML</label>
+      <textarea id="tw-input" class="textarea-taste" rows="15"
+        placeholder="Write HTML with Tailwind utility classes…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label">Live Preview</label>
+      <div class="tw-frame-wrap">
+        <iframe id="tw-frame" class="tw-frame" title="Tailwind Preview"
+          sandbox="allow-scripts"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="run">
+      <i class="bi bi-play-fill"></i> Refresh Preview
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy HTML
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download HTML
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+</div>
+
+<style>
+  .tw-frame-wrap {
+    display: flex;
+    justify-content: center;
+    padding: var(--sp-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    min-height: 350px;
+  }
+  .tw-frame {
+    width: 100%;
+    min-height: 334px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    transition: width var(--dur-base) var(--ease);
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['tailwind-playground'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var $$ = Taste.$$;
+
+    var presetEl = $('#tw-preset', root);
+    var inputEl = $('#tw-input', root);
+    var frameEl = $('#tw-frame', root);
+
+    var SAVE_KEY = 'tool:tailwind-playground:code';
+
+    var PRESETS = {
+      card: [
+        '\x3cdiv class="max-w-sm mx-auto rounded-xl border border-slate-200 bg-white p-6 shadow-sm"\x3e',
+        '  \x3cspan class="inline-block rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700"\x3eNew\x3c/span\x3e',
+        '  \x3ch2 class="mt-3 text-xl font-bold text-slate-900"\x3eProject Taste\x3c/h2\x3e',
+        '  \x3cp class="mt-2 text-sm text-slate-600"\x3eBuild and test Tailwind utility classes instantly in an isolated sandbox.\x3c/p\x3e',
+        '  \x3cbutton class="mt-4 w-full rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"\x3eGet Started\x3c/button\x3e',
+        '\x3c/div\x3e'
+      ].join('\n'),
+      buttons: [
+        '\x3cdiv class="flex flex-wrap items-center gap-3 p-4"\x3e',
+        '  \x3cbutton class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"\x3ePrimary\x3c/button\x3e',
+        '  \x3cbutton class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"\x3eSecondary\x3c/button\x3e',
+        '  \x3cbutton class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"\x3eConfirm\x3c/button\x3e',
+        '  \x3cbutton class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"\x3eDelete\x3c/button\x3e',
+        '\x3c/div\x3e'
+      ].join('\n'),
+      alert: [
+        '\x3cdiv class="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900"\x3e',
+        '  \x3cdiv class="font-semibold"\x3eDeployment complete\x3c/div\x3e',
+        '  \x3cdiv class="text-sm text-emerald-700"\x3eAll static assets compiled cleanly.\x3c/div\x3e',
+        '\x3c/div\x3e'
+      ].join('\n'),
+      pricing: [
+        '\x3cdiv class="max-w-xs mx-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"\x3e',
+        '  \x3cp class="text-sm font-semibold text-sky-600"\x3eOpen Source\x3c/p\x3e',
+        '  \x3cp class="mt-2 text-4xl font-bold text-slate-900"\x3e$0\x3cspan class="text-sm font-normal text-slate-500"\x3e/forever\x3c/span\x3e\x3c/p\x3e',
+        '  \x3cul class="mt-4 space-y-2 text-sm text-slate-600"\x3e',
+        '    \x3cli\x3e• 120+ browser utilities\x3c/li\x3e',
+        '    \x3cli\x3e• Local-first privacy\x3c/li\x3e',
+        '    \x3cli\x3e• Zero sign-up required\x3c/li\x3e',
+        '  \x3c/ul\x3e',
+        '\x3c/div\x3e'
+      ].join('\n')
+    };
+
+    function buildDocument(markup) {
+      return [
+        '\x3c!DOCTYPE html\x3e',
+        '\x3chtml lang="en"\x3e',
+        '\x3chead\x3e',
+        '  \x3cmeta charset="UTF-8"\x3e',
+        '  \x3cmeta name="viewport" content="width=device-width, initial-scale=1.0"\x3e',
+        '  \x3cscript src="https://cdn.tailwindcss.com"\x3e\x3c/script\x3e',
+        '\x3c/head\x3e',
+        '\x3cbody class="p-4 bg-slate-50 min-h-screen"\x3e',
+        markup || '',
+        '\x3c/body\x3e',
+        '\x3c/html\x3e'
+      ].join('\n');
+    }
+
+    function renderPreview() {
+      var code = inputEl.value;
+      frameEl.srcdoc = buildDocument(code);
+      Taste.store.set(SAVE_KEY, code);
+    }
+
+    var debouncedRender = Taste.debounce(renderPreview, 350);
+
+    Taste.on(inputEl, 'input', debouncedRender);
+
+    Taste.on(presetEl, 'change', function () {
+      inputEl.value = PRESETS[presetEl.value] || PRESETS.card;
+      renderPreview();
+    });
+
+    Taste.on(root, 'click', '[data-vp]', function (e, btn) {
+      $$('[data-vp]', root).forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+      frameEl.style.width = btn.dataset.vp;
+    });
+
+    var actions = {
+      run: renderPreview,
+      copy: function () { Taste.copy(inputEl.value); },
+      download: function () {
+        inputEl.value
+          ? Taste.download('tailwind-snippet.html', buildDocument(inputEl.value), 'text/html')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      clear: function () {
+        inputEl.value = '';
+        renderPreview();
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    inputEl.value = saved !== null ? saved : PRESETS.card;
+    renderPreview();
+  };
+</script>
