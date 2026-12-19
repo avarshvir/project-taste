@@ -1,0 +1,278 @@
+<!-- =========================================================================
+     Project Taste — tools/gradient-generator.html
+     CSS linear, radial & conic gradient builder with multi-stop controls.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-paint-bucket"></i></div>
+  <div class="tool-header-text">
+    <h1>Gradient Generator</h1>
+    <p>Design multi-stop linear, radial, and conic CSS gradients with live preview.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div id="gg-preview" class="gg-preview"></div>
+
+  <div class="toolbar">
+    <label class="field-label" for="gg-type" style="margin:0 var(--sp-1) 0 0">Type</label>
+    <select id="gg-type" class="select-taste" style="width:auto">
+      <option value="linear" selected>Linear</option>
+      <option value="radial">Radial</option>
+      <option value="conic">Conic</option>
+    </select>
+
+    <label class="field-label" for="gg-angle" id="gg-angle-wrap" style="margin:0 var(--sp-1) 0 var(--sp-2)">
+      Angle: <strong id="gg-angle-val">135°</strong>
+    </label>
+    <input id="gg-angle" type="range" min="0" max="360" value="135" style="width:140px;accent-color:var(--accent)">
+
+    <label class="field-label" for="gg-preset" style="margin:0 var(--sp-1) 0 var(--sp-2)">Preset</label>
+    <select id="gg-preset" class="select-taste" style="width:auto">
+      <option value="">Choose preset…</option>
+      <option value="ocean">Ocean Breeze</option>
+      <option value="sunset">Warm Sunset</option>
+      <option value="emerald">Emerald Mint</option>
+      <option value="slate">Clean Slate</option>
+    </select>
+  </div>
+
+  <div id="gg-stops" class="gg-stops"></div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="addstop">
+      <i class="bi bi-plus-lg"></i> Add Stop
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="random">
+      <i class="bi bi-shuffle"></i> Randomize
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Generated CSS</label>
+    <pre id="gg-css" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .gg-preview {
+    height: 170px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    margin-bottom: var(--sp-4);
+    box-shadow: var(--shadow-xs);
+  }
+  .gg-stops {
+    display: grid;
+    gap: var(--sp-2);
+  }
+  .gg-stop-row {
+    display: grid;
+    grid-template-columns: 42px 104px 1fr 64px auto;
+    gap: var(--sp-2);
+    align-items: center;
+    padding: var(--sp-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+  .gg-stop-row input[type="color"] {
+    width: 38px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .gg-del {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .gg-del:hover { color: var(--danger); border-color: var(--danger); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['gradient-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var previewEl = $('#gg-preview', root);
+    var typeEl = $('#gg-type', root);
+    var angleEl = $('#gg-angle', root);
+    var angleValEl = $('#gg-angle-val', root);
+    var presetEl = $('#gg-preset', root);
+    var stopsEl = $('#gg-stops', root);
+    var cssEl = $('#gg-css', root);
+
+    var SAVE_KEY = 'tool:gradient-generator:state';
+
+    var PRESETS = {
+      ocean:   { type: 'linear', angle: 135, stops: [{ color: '#0284c7', pos: 0 }, { color: '#06b6d4', pos: 100 }] },
+      sunset:  { type: 'linear', angle: 120, stops: [{ color: '#f97316', pos: 0 }, { color: '#ec4899', pos: 100 }] },
+      emerald: { type: 'linear', angle: 135, stops: [{ color: '#059669', pos: 0 }, { color: '#34d399', pos: 100 }] },
+      slate:   { type: 'linear', angle: 160, stops: [{ color: '#1e293b', pos: 0 }, { color: '#475569', pos: 100 }] }
+    };
+
+    var stops = [
+      { color: '#0284c7', pos: 0 },
+      { color: '#10b981', pos: 100 }
+    ];
+
+    function buildGradient() {
+      var type = typeEl.value;
+      var angle = Number(angleEl.value) || 0;
+      angleValEl.textContent = angle + '°';
+
+      var stopStr = stops.slice()
+        .sort(function (a, b) { return a.pos - b.pos; })
+        .map(function (s) { return s.color + ' ' + s.pos + '%'; })
+        .join(', ');
+
+      var val = '';
+      if (type === 'linear') val = 'linear-gradient(' + angle + 'deg, ' + stopStr + ')';
+      else if (type === 'radial') val = 'radial-gradient(circle at center, ' + stopStr + ')';
+      else val = 'conic-gradient(from ' + angle + 'deg, ' + stopStr + ')';
+
+      previewEl.style.background = val;
+      cssEl.textContent = 'background: ' + val + ';';
+
+      Taste.store.set(SAVE_KEY, { type: type, angle: angle, stops: stops });
+    }
+
+    function renderStops() {
+      stopsEl.innerHTML = '';
+      stops.forEach(function (stop, idx) {
+        var colorIn = el('input', {
+          type: 'color',
+          value: stop.color,
+          oninput: function (e) {
+            stop.color = e.target.value;
+            hexIn.value = stop.color;
+            buildGradient();
+          }
+        });
+
+        var hexIn = el('input', {
+          class: 'input-taste',
+          type: 'text',
+          value: stop.color,
+          style: 'font-family:var(--font-mono)',
+          onchange: function (e) {
+            var v = e.target.value.trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+              stop.color = v;
+              colorIn.value = v;
+              buildGradient();
+            }
+          }
+        });
+
+        var rangeIn = el('input', {
+          type: 'range',
+          min: 0,
+          max: 100,
+          value: stop.pos,
+          style: 'width:100%;accent-color:var(--accent)',
+          oninput: function (e) {
+            stop.pos = Number(e.target.value);
+            posLabel.textContent = stop.pos + '%';
+            buildGradient();
+          }
+        });
+
+        var posLabel = el('span', {
+          style: 'font-family:var(--font-mono);font-size:var(--fs-sm);text-align:right',
+          text: stop.pos + '%'
+        });
+
+        var delBtn = el('button', {
+          class: 'gg-del',
+          type: 'button',
+          title: 'Remove stop',
+          disabled: stops.length <= 2,
+          onclick: function () {
+            if (stops.length <= 2) return;
+            stops.splice(idx, 1);
+            renderStops();
+            buildGradient();
+          }
+        }, [el('i', { class: 'bi bi-trash' })]);
+
+        stopsEl.appendChild(el('div', { class: 'gg-stop-row' }, [colorIn, hexIn, rangeIn, posLabel, delBtn]));
+      });
+    }
+
+    function randHex() {
+      return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+    }
+
+    Taste.on(presetEl, 'change', function () {
+      var p = PRESETS[presetEl.value];
+      if (!p) return;
+      typeEl.value = p.type;
+      angleEl.value = p.angle;
+      stops = p.stops.map(function (s) { return { color: s.color, pos: s.pos }; });
+      renderStops();
+      buildGradient();
+    });
+
+    var actions = {
+      addstop: function () {
+        if (stops.length >= 6) { Taste.toast('Maximum 6 color stops', 'info'); return; }
+        stops.push({ color: randHex(), pos: 50 });
+        renderStops();
+        buildGradient();
+      },
+      random: function () {
+        angleEl.value = Math.floor(Math.random() * 361);
+        stops = stops.map(function (s) { return { color: randHex(), pos: s.pos }; });
+        renderStops();
+        buildGradient();
+      },
+      copy: function () { Taste.copy(cssEl.textContent); },
+      reset: function () {
+        typeEl.value = 'linear';
+        angleEl.value = 135;
+        presetEl.value = '';
+        stops = [{ color: '#0284c7', pos: 0 }, { color: '#10b981', pos: 100 }];
+        Taste.store.remove(SAVE_KEY);
+        renderStops();
+        buildGradient();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(typeEl, 'change', buildGradient);
+    Taste.on(angleEl, 'input', buildGradient);
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved && Array.isArray(saved.stops) && saved.stops.length >= 2) {
+      typeEl.value = saved.type || 'linear';
+      angleEl.value = saved.angle != null ? saved.angle : 135;
+      stops = saved.stops;
+    }
+
+    renderStops();
+    buildGradient();
+  };
+</script>
