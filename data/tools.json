@@ -716,7 +716,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "flexbox-generator",
@@ -727,7 +727,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "graphql-query-beautifier",
@@ -738,7 +738,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "css-variable-extractor",
