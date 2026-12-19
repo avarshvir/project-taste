@@ -1,0 +1,207 @@
+<!-- =========================================================================
+     Project Taste — tools/shadow-generator.html
+     Interactive CSS box-shadow & text-shadow designer.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-square"></i></div>
+  <div class="tool-header-text">
+    <h1>Shadow Generator</h1>
+    <p>Fine-tune CSS box-shadow and text-shadow elevation with live preview.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="seg">
+    <button class="seg-btn is-active" type="button" data-mode="box">Box Shadow</button>
+    <button class="seg-btn" type="button" data-mode="text">Text Shadow</button>
+  </div>
+
+  <div class="sh-stage">
+    <div id="sh-box" class="sh-box">Shadow Preview</div>
+    <div id="sh-text" class="sh-text" hidden>Shadow Preview</div>
+  </div>
+
+  <div class="sh-controls">
+    <div class="field">
+      <label class="field-label" for="sh-x">Offset X: <strong id="sh-x-v">0px</strong></label>
+      <input id="sh-x" type="range" min="-60" max="60" value="0" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="sh-y">Offset Y: <strong id="sh-y-v">12px</strong></label>
+      <input id="sh-y" type="range" min="-60" max="60" value="12" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="sh-blur">Blur: <strong id="sh-blur-v">28px</strong></label>
+      <input id="sh-blur" type="range" min="0" max="100" value="28" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field" id="sh-spread-wrap">
+      <label class="field-label" for="sh-spread">Spread: <strong id="sh-spread-v">-4px</strong></label>
+      <input id="sh-spread" type="range" min="-40" max="40" value="-4" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="sh-opacity">Opacity: <strong id="sh-opacity-v">20%</strong></label>
+      <input id="sh-opacity" type="range" min="0" max="100" value="20" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="sh-color">Shadow Color</label>
+      <div class="toolbar" style="margin:0">
+        <input id="sh-color" type="color" value="#0f172a" class="sh-color">
+        <label class="check-inline" id="sh-inset-wrap">
+          <input type="checkbox" id="sh-inset"> Inset
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="soft">Soft Card</button>
+    <button class="btn-taste btn-taste-ghost" data-act="crisp">Crisp Offset</button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Generated CSS</label>
+    <pre id="sh-css" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .sh-stage {
+    min-height: 190px;
+    display: grid;
+    place-items: center;
+    padding: var(--sp-5);
+    margin-bottom: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+  .sh-box {
+    width: 220px;
+    height: 110px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-weight: var(--fw-semibold);
+    color: var(--text);
+  }
+  .sh-text {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    color: var(--text);
+  }
+  .sh-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-3);
+  }
+  .sh-color {
+    width: 40px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['shadow-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var $$ = Taste.$$;
+
+    var boxEl = $('#sh-box', root);
+    var textEl = $('#sh-text', root);
+    var xEl = $('#sh-x', root);
+    var yEl = $('#sh-y', root);
+    var blurEl = $('#sh-blur', root);
+    var spreadEl = $('#sh-spread', root);
+    var spreadWrap = $('#sh-spread-wrap', root);
+    var opacityEl = $('#sh-opacity', root);
+    var colorEl = $('#sh-color', root);
+    var insetEl = $('#sh-inset', root);
+    var insetWrap = $('#sh-inset-wrap', root);
+    var cssEl = $('#sh-css', root);
+
+    var mode = 'box';
+
+    function hexToRgba(hex, alpha) {
+      var n = parseInt(hex.slice(1), 16);
+      return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + Number(alpha.toFixed(2)) + ')';
+    }
+
+    function render() {
+      var x = Number(xEl.value);
+      var y = Number(yEl.value);
+      var blur = Number(blurEl.value);
+      var spread = Number(spreadEl.value);
+      var op = Number(opacityEl.value) / 100;
+      var rgba = hexToRgba(colorEl.value, op);
+
+      $('#sh-x-v', root).textContent = x + 'px';
+      $('#sh-y-v', root).textContent = y + 'px';
+      $('#sh-blur-v', root).textContent = blur + 'px';
+      $('#sh-spread-v', root).textContent = spread + 'px';
+      $('#sh-opacity-v', root).textContent = opacityEl.value + '%';
+
+      boxEl.hidden = mode !== 'box';
+      textEl.hidden = mode !== 'text';
+      spreadWrap.hidden = mode !== 'box';
+      insetWrap.hidden = mode !== 'box';
+
+      if (mode === 'box') {
+        var val = (insetEl.checked ? 'inset ' : '') + x + 'px ' + y + 'px ' + blur + 'px ' + spread + 'px ' + rgba;
+        boxEl.style.boxShadow = val;
+        cssEl.textContent = 'box-shadow: ' + val + ';';
+      } else {
+        var tval = x + 'px ' + y + 'px ' + blur + 'px ' + rgba;
+        textEl.style.textShadow = tval;
+        cssEl.textContent = 'text-shadow: ' + tval + ';';
+      }
+    }
+
+    Taste.on(root, 'click', '[data-mode]', function (e, btn) {
+      mode = btn.dataset.mode;
+      $$('[data-mode]', root).forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+      render();
+    });
+
+    var actions = {
+      copy: function () { Taste.copy(cssEl.textContent); },
+      soft: function () {
+        xEl.value = 0; yEl.value = 16; blurEl.value = 36; spreadEl.value = -8; opacityEl.value = 18; insetEl.checked = false;
+        render();
+      },
+      crisp: function () {
+        xEl.value = 6; yEl.value = 6; blurEl.value = 0; spreadEl.value = 0; opacityEl.value = 85; insetEl.checked = false;
+        render();
+      },
+      reset: function () {
+        xEl.value = 0; yEl.value = 12; blurEl.value = 28; spreadEl.value = -4; opacityEl.value = 20; colorEl.value = '#0f172a'; insetEl.checked = false;
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input', render);
+    render();
+  };
+</script>
