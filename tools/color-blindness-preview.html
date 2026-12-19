@@ -1,0 +1,206 @@
+<!-- =========================================================================
+     Project Taste — tools/color-blindness-preview.html
+     Color-vision deficiency simulator for UI palettes.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-eye"></i></div>
+  <div class="tool-header-text">
+    <h1>Color Blindness Preview</h1>
+    <p>Simulate how your UI color palette appears under common color-vision deficiencies.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label">Your Palette (5 Colors)</label>
+    <div id="cb-inputs" class="cb-inputs"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-secondary" data-act="preset-ui">UI Status Palette</button>
+    <button class="btn-taste btn-taste-ghost" data-act="preset-chart">Chart Palette</button>
+    <button class="btn-taste btn-taste-ghost" data-act="random">
+      <i class="bi bi-shuffle"></i> Randomize
+    </button>
+  </div>
+
+  <div id="cb-grid" class="cb-sim-grid"></div>
+</div>
+
+<style>
+  .cb-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--sp-2);
+  }
+  .cb-in-card {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+  .cb-in-card input[type="color"] {
+    width: 34px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .cb-sim-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+  }
+  .cb-sim-card {
+    padding: var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    display: grid;
+    gap: var(--sp-2);
+  }
+  .cb-sim-title { font-weight: var(--fw-semibold); color: var(--text); font-size: var(--fs-sm); }
+  .cb-sim-desc { font-size: var(--fs-xs); color: var(--text-muted); }
+  .cb-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    height: 58px;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+  }
+  .cb-strip span {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 4px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['color-blindness-preview'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var inputsEl = $('#cb-inputs', root);
+    var gridEl = $('#cb-grid', root);
+
+    var colors = ['#0284c7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+
+    var MODES = [
+      { name: 'Normal Vision', desc: 'Original trichromatic palette', m: [1,0,0, 0,1,0, 0,0,1] },
+      { name: 'Protanopia', desc: 'Red-blind (~1% of males)', m: [0.567,0.433,0, 0.558,0.442,0, 0,0.242,0.758] },
+      { name: 'Deuteranopia', desc: 'Green-blind (~1% of males)', m: [0.625,0.375,0, 0.7,0.3,0, 0,0.3,0.7] },
+      { name: 'Tritanopia', desc: 'Blue-blind (rare)', m: [0.95,0.05,0, 0,0.433,0.567, 0,0.475,0.525] },
+      { name: 'Deuteranomaly', desc: 'Reduced green sensitivity (most common)', m: [0.8,0.2,0, 0.258,0.742,0, 0,0.142,0.858] },
+      { name: 'Achromatopsia', desc: 'Complete color blindness (monochromacy)', m: [0.299,0.587,0.114, 0.299,0.587,0.114, 0.299,0.587,0.114] }
+    ];
+
+    function clamp(v) { return Math.min(255, Math.max(0, Math.round(v))); }
+
+    function simulate(hex, m) {
+      var n = parseInt(hex.slice(1), 16);
+      var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      var nr = clamp(r * m[0] + g * m[1] + b * m[2]);
+      var ng = clamp(r * m[3] + g * m[4] + b * m[5]);
+      var nb = clamp(r * m[6] + g * m[7] + b * m[8]);
+      return '#' + [nr, ng, nb].map(function (c) { return c.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    function textForBg(hex) {
+      var n = parseInt(hex.slice(1), 16);
+      var y = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      return y > 0.55 ? '#0f172a' : '#ffffff';
+    }
+
+    function renderInputs() {
+      inputsEl.innerHTML = '';
+      colors.forEach(function (hex, idx) {
+        var picker = el('input', {
+          type: 'color',
+          value: hex,
+          oninput: function (e) {
+            colors[idx] = e.target.value;
+            hexIn.value = colors[idx];
+            renderGrid();
+          }
+        });
+        var hexIn = el('input', {
+          class: 'input-taste',
+          type: 'text',
+          value: hex,
+          style: 'font-family:var(--font-mono);width:100%',
+          onchange: function (e) {
+            if (/^#[0-9a-fA-F]{6}$/.test(e.target.value.trim())) {
+              colors[idx] = e.target.value.trim();
+              picker.value = colors[idx];
+              renderGrid();
+            }
+          }
+        });
+        inputsEl.appendChild(el('div', { class: 'cb-in-card' }, [picker, hexIn]));
+      });
+    }
+
+    function renderGrid() {
+      gridEl.innerHTML = '';
+      MODES.forEach(function (mode) {
+        var strip = el('div', { class: 'cb-strip' });
+        colors.forEach(function (hex) {
+          var sim = simulate(hex, mode.m);
+          strip.appendChild(el('span', {
+            style: 'background:' + sim + ';color:' + textForBg(sim),
+            title: 'Click to copy ' + sim,
+            text: sim.slice(1).toUpperCase(),
+            onclick: function () { Taste.copy(sim.toUpperCase()); }
+          }));
+        });
+
+        gridEl.appendChild(el('div', { class: 'cb-sim-card' }, [
+          el('div', { class: 'cb-sim-title', text: mode.name }),
+          el('div', { class: 'cb-sim-desc', text: mode.desc }),
+          strip
+        ]));
+      });
+    }
+
+    var actions = {
+      'preset-ui': function () {
+        colors = ['#0284c7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+        renderInputs(); renderGrid();
+      },
+      'preset-chart': function () {
+        colors = ['#0072b2', '#e69f00', '#009e73', '#d55e00', '#cc79a7'];
+        renderInputs(); renderGrid();
+      },
+      random: function () {
+        colors = colors.map(function () {
+          return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+        });
+        renderInputs(); renderGrid();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+
+    renderInputs();
+    renderGrid();
+  };
+</script>
