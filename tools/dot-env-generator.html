@@ -1,0 +1,413 @@
+<!-- =========================================================================
+     Project Taste — tools/dot-env-generator.html
+     Interactive .env & .env.example scaffolder with presets and import.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-file-earmark-code"></i></div>
+  <div class="tool-header-text">
+    <h1>.env Generator</h1>
+    <p>Build clean .env or .env.example files from key/value pairs, presets, or an imported file.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="env-preset" style="margin:0 var(--sp-1) 0 0">Preset</label>
+    <select id="env-preset" class="select-taste" style="width:auto">
+      <option value="node" selected>Node.js / Express</option>
+      <option value="fastapi">Python / FastAPI</option>
+      <option value="docker">Docker (Postgres + Redis)</option>
+      <option value="frontend">Frontend (Vite / Public)</option>
+    </select>
+
+    <button class="btn-taste btn-taste-secondary" data-act="loadpreset">
+      <i class="bi bi-lightning"></i> Load Preset
+    </button>
+
+    <label class="check-inline">
+      <input type="checkbox" id="env-upper" checked>
+      Uppercase keys
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="env-quotes" checked>
+      Auto-quote values
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="env-comments" checked>
+      Include comments
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="env-example">
+      .env.example mode
+    </label>
+  </div>
+
+  <div id="env-status" class="env-status" hidden></div>
+
+  <div class="env-rows" id="env-rows"></div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="add">
+      <i class="bi bi-plus-lg"></i> Add Variable
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy .env
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="env-stats"></div>
+
+  <div class="field">
+    <label class="field-label" for="env-output">
+      Generated Output
+      <span class="field-hint">Tip: drop an existing .env file onto this box to import it</span>
+    </label>
+    <textarea id="env-output" class="textarea-taste" rows="12"
+      placeholder="KEY=value" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+
+<style>
+  .env-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .env-status.err {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+  }
+  .env-status.ok {
+    background: var(--badge-new-bg);
+    color: var(--badge-new-text);
+  }
+  .env-rows {
+    display: grid;
+    gap: var(--sp-2);
+  }
+  .env-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1.1fr) minmax(160px, 1.4fr) minmax(120px, 1fr) auto;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+  .env-row input {
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+  }
+  .env-del-btn {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .env-del-btn:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+  @media (max-width: 720px) {
+    .env-row {
+      grid-template-columns: 1fr 1fr;
+      padding: var(--sp-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+    }
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['dot-env-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var presetEl = $('#env-preset', root);
+    var upperEl = $('#env-upper', root);
+    var quotesEl = $('#env-quotes', root);
+    var commentsEl = $('#env-comments', root);
+    var exampleEl = $('#env-example', root);
+    var statusEl = $('#env-status', root);
+    var rowsEl = $('#env-rows', root);
+    var statsEl = $('#env-stats', root);
+    var outputEl = $('#env-output', root);
+
+    var SAVE_KEY = 'tool:dot-env-generator:state';
+
+    var PRESETS = {
+      node: [
+        { key: 'NODE_ENV', value: 'development', comment: 'Application environment' },
+        { key: 'PORT', value: '3000', comment: 'HTTP server port' },
+        { key: 'DATABASE_URL', value: 'postgresql://user:pass@localhost:5432/app', comment: 'Primary DB connection' },
+        { key: 'JWT_SECRET', value: 'replace-with-strong-secret', comment: 'JWT signing key' },
+        { key: 'CORS_ORIGIN', value: 'http://localhost:5173', comment: 'Allowed frontend origin' }
+      ],
+      fastapi: [
+        { key: 'APP_ENV', value: 'development', comment: 'FastAPI runtime mode' },
+        { key: 'HOST', value: '0.0.0.0', comment: 'Bind host' },
+        { key: 'PORT', value: '8000', comment: 'Uvicorn port' },
+        { key: 'DATABASE_URL', value: 'sqlite:///./app.db', comment: 'SQLAlchemy URL' },
+        { key: 'SECRET_KEY', value: 'change-me-in-production', comment: 'Session & token secret' }
+      ],
+      docker: [
+        { key: 'POSTGRES_USER', value: 'postgres', comment: 'Postgres username' },
+        { key: 'POSTGRES_PASSWORD', value: 'postgres', comment: 'Postgres password' },
+        { key: 'POSTGRES_DB', value: 'app_db', comment: 'Default database name' },
+        { key: 'REDIS_URL', value: 'redis://redis:6379/0', comment: 'Redis cache connection' }
+      ],
+      frontend: [
+        { key: 'VITE_APP_NAME', value: 'Project Taste', comment: 'Public app title' },
+        { key: 'VITE_API_BASE_URL', value: 'http://localhost:8000/api', comment: 'Backend API endpoint' },
+        { key: 'VITE_ENABLE_ANALYTICS', value: 'false', comment: 'Feature flag' }
+      ]
+    };
+
+    var rows = [];
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'env-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function formatValue(val, autoQuote) {
+      if (exampleEl.checked) return '';
+      var str = String(val ?? '');
+      if (!autoQuote) return str;
+      if (/[\s#"'=`]/.test(str)) {
+        return '"' + str.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+      }
+      return str;
+    }
+
+    function renderRows() {
+      rowsEl.innerHTML = '';
+      rows.forEach(function (row, idx) {
+        var keyInput = el('input', {
+          class: 'input-taste',
+          type: 'text',
+          value: row.key,
+          placeholder: 'KEY_NAME',
+          spellcheck: 'false',
+          oninput: function (e) { row.key = e.target.value; buildOutput(); }
+        });
+
+        var valInput = el('input', {
+          class: 'input-taste',
+          type: 'text',
+          value: row.value,
+          placeholder: 'value',
+          spellcheck: 'false',
+          oninput: function (e) { row.value = e.target.value; buildOutput(); }
+        });
+
+        var commentInput = el('input', {
+          class: 'input-taste',
+          type: 'text',
+          value: row.comment || '',
+          placeholder: 'Comment (optional)',
+          oninput: function (e) { row.comment = e.target.value; buildOutput(); }
+        });
+
+        var delBtn = el('button', {
+          class: 'env-del-btn',
+          type: 'button',
+          title: 'Remove variable',
+          onclick: function () {
+            rows.splice(idx, 1);
+            renderRows();
+            buildOutput();
+          }
+        }, [el('i', { class: 'bi bi-trash' })]);
+
+        rowsEl.appendChild(el('div', { class: 'env-row' }, [keyInput, valInput, commentInput, delBtn]));
+      });
+    }
+
+    function buildOutput() {
+      var lines = [];
+      var seen = {};
+      var duplicates = [];
+      var invalid = [];
+      var validCount = 0;
+
+      rows.forEach(function (row) {
+        var rawKey = String(row.key || '').trim();
+        if (!rawKey) return;
+        var key = upperEl.checked ? rawKey.toUpperCase().replace(/[^A-Z0-9_]/g, '_') : rawKey;
+
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) invalid.push(key);
+        if (seen[key]) duplicates.push(key);
+        seen[key] = true;
+
+        if (commentsEl.checked && row.comment && row.comment.trim()) {
+          lines.push('# ' + row.comment.trim());
+        }
+        lines.push(key + '=' + formatValue(row.value, quotesEl.checked));
+        validCount++;
+      });
+
+      var out = lines.join('\n');
+      outputEl.value = out;
+
+      statsEl.innerHTML = '';
+      [
+        ['bi-list-ul', validCount + ' variables'],
+        ['bi-file-earmark-text', exampleEl.checked ? '.env.example' : '.env'],
+        ['bi-hdd', Taste.bytes(new Blob([out]).size)]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+
+      if (invalid.length) {
+        showStatus('err', 'Invalid key name(s): ' + invalid.join(', '));
+      } else if (duplicates.length) {
+        showStatus('err', 'Duplicate key(s) detected: ' + duplicates.join(', '));
+      } else if (validCount > 0) {
+        showStatus('ok', 'Generated ' + validCount + ' environment variable(s).');
+      } else {
+        statusEl.hidden = true;
+      }
+
+      save();
+    }
+
+    function parseEnvText(text) {
+      var parsed = [];
+      var pendingComment = '';
+      String(text || '').split(/\r?\n/).forEach(function (line) {
+        var trimmed = line.trim();
+        if (!trimmed) { pendingComment = ''; return; }
+        if (trimmed.startsWith('#')) {
+          pendingComment = trimmed.replace(/^#+\s*/, '');
+          return;
+        }
+        var eq = trimmed.indexOf('=');
+        if (eq === -1) return;
+        var key = trimmed.slice(0, eq).trim();
+        var val = trimmed.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        parsed.push({ key: key, value: val, comment: pendingComment });
+        pendingComment = '';
+      });
+      return parsed;
+    }
+
+    function save() {
+      Taste.store.set(SAVE_KEY, {
+        rows: rows,
+        upper: upperEl.checked,
+        quotes: quotesEl.checked,
+        comments: commentsEl.checked,
+        example: exampleEl.checked
+      });
+    }
+
+    function loadPreset(name) {
+      var tpl = PRESETS[name] || PRESETS.node;
+      rows = tpl.map(function (r) { return { key: r.key, value: r.value, comment: r.comment }; });
+      renderRows();
+      buildOutput();
+    }
+
+    var actions = {
+      loadpreset: function () {
+        loadPreset(presetEl.value);
+        Taste.toast('Loaded ' + presetEl.options[presetEl.selectedIndex].text + ' preset', 'info');
+      },
+      add: function () {
+        rows.push({ key: '', value: '', comment: '' });
+        renderRows();
+        buildOutput();
+      },
+      copy: function () {
+        Taste.copy(outputEl.value);
+      },
+      download: function () {
+        if (!outputEl.value) {
+          Taste.toast('Nothing to download', 'info');
+          return;
+        }
+        var filename = exampleEl.checked ? '.env.example' : '.env';
+        Taste.download(filename, outputEl.value, 'text/plain');
+      },
+      sample: function () {
+        presetEl.value = 'node';
+        exampleEl.checked = false;
+        loadPreset('node');
+      },
+      clear: function () {
+        rows = [{ key: '', value: '', comment: '' }];
+        renderRows();
+        buildOutput();
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (event, node) {
+      event.preventDefault();
+      var fn = actions[node.dataset.act];
+      if (fn) fn();
+    });
+
+    Taste.on(root, 'change', 'input[type="checkbox"]', buildOutput);
+
+    Taste.dropzone(outputEl, function (text, file) {
+      var imported = parseEnvText(text);
+      if (!imported.length) {
+        showStatus('err', 'No KEY=value pairs found in ' + file.name + '.');
+        return;
+      }
+      rows = imported;
+      renderRows();
+      buildOutput();
+      Taste.toast('Imported ' + imported.length + ' variables from ' + file.name, 'success');
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved && Array.isArray(saved.rows) && saved.rows.length) {
+      rows = saved.rows;
+      upperEl.checked = saved.upper !== false;
+      quotesEl.checked = saved.quotes !== false;
+      commentsEl.checked = saved.comments !== false;
+      exampleEl.checked = Boolean(saved.example);
+      renderRows();
+      buildOutput();
+    } else {
+      loadPreset('node');
+    }
+  };
+</script>
