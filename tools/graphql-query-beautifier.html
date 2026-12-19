@@ -1,0 +1,385 @@
+<!-- =========================================================================
+     Project Taste — tools/graphql-query-beautifier.html
+     Zero-dependency GraphQL query formatter & minifier.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-diagram-2"></i></div>
+  <div class="tool-header-text">
+    <h1>GraphQL Query Beautifier</h1>
+    <p>Format, indent, or minify GraphQL queries, mutations, and fragments locally.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="gql-indent" style="margin:0 var(--sp-1) 0 0">Indent</label>
+    <select id="gql-indent" class="select-taste" style="width:auto">
+      <option value="2" selected>2 spaces</option>
+      <option value="4">4 spaces</option>
+      <option value="tab">Tab</option>
+    </select>
+  </div>
+
+  <div id="gql-status" class="gql-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="gql-input">
+        Input GraphQL <span class="field-hint">Drop a .graphql or .gql file here</span>
+      </label>
+      <textarea id="gql-input" class="textarea-taste" rows="14"
+        placeholder="query GetUser($id:ID!){user(id:$id){id name email}}" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="gql-output">Formatted GraphQL</label>
+      <textarea id="gql-output" class="textarea-taste" rows="14"
+        placeholder="Formatted query appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format">
+      <i class="bi bi-stars"></i> Beautify
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="minify">
+      <i class="bi bi-arrows-collapse"></i> Minify
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="gql-stats"></div>
+</div>
+
+<style>
+  .gql-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .gql-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .gql-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['graphql-query-beautifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var indentEl = $('#gql-indent', root);
+    var statusEl = $('#gql-status', root);
+    var inputEl = $('#gql-input', root);
+    var outputEl = $('#gql-output', root);
+    var statsEl = $('#gql-stats', root);
+
+    var SAVE_KEY = 'tool:graphql-query-beautifier:state';
+
+    var SAMPLE = 'query GetRepository($owner:String!,$name:String!){repository(owner:$owner,name:$name){id name description stargazerCount issues(first:5,states:OPEN){nodes{number title author{login}}}}...RepoMeta}fragment RepoMeta on Repository{url createdAt}';
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'gql-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function tokenizeGraphQL(src) {
+      var tokens = [];
+      var i = 0;
+      var len = src.length;
+
+      while (i < len) {
+        var ch = src[i];
+
+        // Whitespace / commas
+        if (/\s/.test(ch)) { i++; continue; }
+        if (ch === ',') { tokens.push({ type: 'comma', val: ',' }); i++; continue; }
+
+        // Comment
+        if (ch === '#') {
+          var nl = src.indexOf('\n', i);
+          var c = nl === -1 ? src.slice(i) : src.slice(i, nl);
+          tokens.push({ type: 'comment', val: c.trim() });
+          i = nl === -1 ? len : nl + 1;
+          continue;
+        }
+
+        // Block string """..."""
+        if (src.slice(i, i + 3) === '"""') {
+          var endBlock = src.indexOf('"""', i + 3);
+          var bs = endBlock === -1 ? src.slice(i) : src.slice(i, endBlock + 3);
+          tokens.push({ type: 'string', val: bs });
+          i = endBlock === -1 ? len : endBlock + 3;
+          continue;
+        }
+
+        // String "..."
+        if (ch === '"') {
+          var start = i++;
+          while (i < len) {
+            if (src[i] === '\\' && i + 1 < len) { i += 2; continue; }
+            if (src[i] === '"') { i++; break; }
+            i++;
+          }
+          tokens.push({ type: 'string', val: src.slice(start, i) });
+          continue;
+        }
+
+        // Spread operator ...
+        if (src.slice(i, i + 3) === '...') {
+          tokens.push({ type: 'spread', val: '...' });
+          i += 3;
+          continue;
+        }
+
+        // Punctuators
+        if ('{}()[]:!=@$|&'.indexOf(ch) !== -1) {
+          tokens.push({ type: 'punct', val: ch });
+          i++;
+          continue;
+        }
+
+        // Word / number
+        var m = src.slice(i).match(/^[A-Za-z0-9_.-]+/);
+        if (m) {
+          tokens.push({ type: 'word', val: m[0] });
+          i += m[0].length;
+          continue;
+        }
+
+        tokens.push({ type: 'other', val: ch });
+        i++;
+      }
+
+      return tokens;
+    }
+
+    function formatGraphQL(src, indentStr) {
+      var tokens = tokenizeGraphQL(src);
+      var out = '';
+      var depth = 0;
+      var parenDepth = 0;
+      var atLineStart = true;
+
+      function nl() {
+        out = out.replace(/[ \t]+$/, '') + '\n';
+        atLineStart = true;
+      }
+
+      function write(str) {
+        if (atLineStart) {
+          out += indentStr.repeat(depth);
+          atLineStart = false;
+        }
+        out += str;
+      }
+
+      for (var i = 0; i < tokens.length; i++) {
+        var t = tokens[i];
+        var prev = tokens[i - 1];
+        var next = tokens[i + 1];
+
+        if (t.type === 'comment') {
+          if (!atLineStart) nl();
+          write(t.val);
+          nl();
+          continue;
+        }
+
+        if (t.val === '{') {
+          if (!atLineStart && !out.endsWith(' ')) out += ' ';
+          write('{');
+          depth++;
+          nl();
+          continue;
+        }
+
+        if (t.val === '}') {
+          depth = Math.max(0, depth - 1);
+          if (!atLineStart) nl();
+          write('}');
+          nl();
+          if (depth === 0 && next) nl();
+          continue;
+        }
+
+        if (t.val === '(') {
+          parenDepth++;
+          write('(');
+          continue;
+        }
+
+        if (t.val === ')') {
+          parenDepth = Math.max(0, parenDepth - 1);
+          write(')');
+          if (parenDepth === 0 && next && next.val !== '{' && next.val !== '@' && next.val !== ')') {
+            nl();
+          }
+          continue;
+        }
+
+        if (t.type === 'comma') {
+          if (parenDepth > 0) write(', ');
+          else if (!atLineStart) nl();
+          continue;
+        }
+
+        if (t.val === ':') {
+          write(': ');
+          continue;
+        }
+
+        if (t.val === '=') {
+          write(' = ');
+          continue;
+        }
+
+        if (t.val === '!' || t.val === '[' || t.val === ']') {
+          write(t.val);
+          continue;
+        }
+
+        if (t.val === '@' || t.val === '$') {
+          if (t.val === '@' && !atLineStart && !out.endsWith(' ')) out += ' ';
+          write(t.val);
+          continue;
+        }
+
+        if (t.type === 'spread') {
+          if (!atLineStart) nl();
+          write('...');
+          if (next && next.val === 'on') out += ' ';
+          continue;
+        }
+
+        // Words & strings
+        if (parenDepth > 0) {
+          if (!atLineStart && prev && prev.type === 'word' && t.type === 'word') out += ' ';
+          write(t.val);
+          continue;
+        }
+
+        // Top-level or field-level words
+        var isHeaderKeyword = prev && (
+          prev.val === 'query' || prev.val === 'mutation' || prev.val === 'subscription' ||
+          prev.val === 'fragment' || prev.val === 'on' || prev.val === ':' || prev.val === '$' ||
+          prev.val === '@' || prev.type === 'spread'
+        );
+
+        if (!atLineStart && !isHeaderKeyword && next && next.val !== ':' && prev && prev.val !== '=') {
+          nl();
+        } else if (!atLineStart && prev && prev.val !== '$' && prev.val !== '@' && prev.val !== ':' && prev.type !== 'spread' && !out.endsWith(' ')) {
+          out += ' ';
+        }
+
+        write(t.val);
+      }
+
+      if (depth !== 0) {
+        throw new Error('Unbalanced braces detected in GraphQL query.');
+      }
+
+      return out.replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function minifyGraphQL(src) {
+      return src
+        .replace(/#[^\n]*/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([{}():,=])\s*/g, '$1')
+        .trim();
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      [
+        ['bi-list-ol', output.split('\n').length + ' lines'],
+        ['bi-file-earmark', 'In: ' + Taste.bytes(new Blob([input]).size)],
+        ['bi-file-earmark-check', 'Out: ' + Taste.bytes(new Blob([output]).size)]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run(mode) {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      try {
+        var indentStr = indentEl.value === 'tab' ? '\t' : ' '.repeat(parseInt(indentEl.value, 10) || 2);
+        var res = mode === 'minify' ? minifyGraphQL(raw) : formatGraphQL(raw, indentStr);
+        outputEl.value = res;
+        updateStats(raw, res);
+        showStatus('ok', mode === 'minify' ? 'Minified GraphQL query.' : 'Beautified GraphQL query.');
+        Taste.store.set(SAVE_KEY, { input: raw, indent: indentEl.value });
+      } catch (err) {
+        showStatus('err', err.message);
+      }
+    }
+
+    var actions = {
+      format: function () { run('format'); },
+      minify: function () { run('minify'); },
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('query.graphql', outputEl.value, 'text/plain')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run('format'); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(indentEl, 'change', function () { run('format'); });
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run('format'); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      indentEl.value = saved.indent || '2';
+      if (saved.input) { inputEl.value = saved.input; run('format'); }
+    }
+  };
+</script>
