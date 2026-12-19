@@ -1,0 +1,237 @@
+<!-- =========================================================================
+     Project Taste — tools/flexbox-generator.html
+     Interactive visual Flexbox layout builder with live CSS & HTML export.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-distribute-horizontal"></i></div>
+  <div class="tool-header-text">
+    <h1>Flexbox Generator</h1>
+    <p>Experiment with flex direction, wrapping, alignment, and gap with instant CSS output.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="fb-dir" style="margin:0 var(--sp-1) 0 0">Direction</label>
+    <select id="fb-dir" class="select-taste" style="width:auto">
+      <option value="row" selected>row</option>
+      <option value="row-reverse">row-reverse</option>
+      <option value="column">column</option>
+      <option value="column-reverse">column-reverse</option>
+    </select>
+
+    <label class="field-label" for="fb-justify" style="margin:0 var(--sp-1) 0 var(--sp-2)">Justify</label>
+    <select id="fb-justify" class="select-taste" style="width:auto">
+      <option value="flex-start" selected>flex-start</option>
+      <option value="center">center</option>
+      <option value="flex-end">flex-end</option>
+      <option value="space-between">space-between</option>
+      <option value="space-around">space-around</option>
+      <option value="space-evenly">space-evenly</option>
+    </select>
+
+    <label class="field-label" for="fb-align" style="margin:0 var(--sp-1) 0 var(--sp-2)">Align</label>
+    <select id="fb-align" class="select-taste" style="width:auto">
+      <option value="stretch">stretch</option>
+      <option value="flex-start">flex-start</option>
+      <option value="center" selected>center</option>
+      <option value="flex-end">flex-end</option>
+      <option value="baseline">baseline</option>
+    </select>
+  </div>
+
+  <div class="toolbar">
+    <label class="field-label" for="fb-wrap" style="margin:0 var(--sp-1) 0 0">Wrap</label>
+    <select id="fb-wrap" class="select-taste" style="width:auto">
+      <option value="nowrap">nowrap</option>
+      <option value="wrap" selected>wrap</option>
+      <option value="wrap-reverse">wrap-reverse</option>
+    </select>
+
+    <label class="field-label" for="fb-gap" style="margin:0 var(--sp-1) 0 var(--sp-2)">Gap (px)</label>
+    <input id="fb-gap" class="input-taste" type="number" min="0" max="64" value="12" style="width:78px">
+
+    <label class="field-label" for="fb-items" style="margin:0 var(--sp-1) 0 var(--sp-2)">Items</label>
+    <input id="fb-items" class="input-taste" type="number" min="1" max="12" value="4" style="width:74px">
+
+    <label class="field-label" for="fb-preset" style="margin:0 var(--sp-1) 0 var(--sp-2)">Preset</label>
+    <select id="fb-preset" class="select-taste" style="width:auto">
+      <option value="">Choose preset…</option>
+      <option value="navbar">Navbar (space-between)</option>
+      <option value="center">Centered Hero</option>
+      <option value="stack">Vertical Stack</option>
+      <option value="pills">Wrapping Pills</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="field-label">Live Preview</label>
+    <div id="fb-preview" class="fb-preview"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copycss">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="copyhtml">
+      <i class="bi bi-code-slash"></i> Copy HTML
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="tool-split" style="margin-top:var(--sp-3)">
+    <div class="field">
+      <label class="field-label">Generated CSS</label>
+      <pre id="fb-css" class="code-output"></pre>
+    </div>
+    <div class="field">
+      <label class="field-label">Generated HTML</label>
+      <pre id="fb-html" class="code-output"></pre>
+    </div>
+  </div>
+</div>
+
+<style>
+  .fb-preview {
+    min-height: 210px;
+    padding: var(--sp-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: flex;
+  }
+  .fb-item {
+    min-width: 72px;
+    min-height: 52px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--accent);
+    background: var(--accent-tint);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['flexbox-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var dirEl = $('#fb-dir', root);
+    var justifyEl = $('#fb-justify', root);
+    var alignEl = $('#fb-align', root);
+    var wrapEl = $('#fb-wrap', root);
+    var gapEl = $('#fb-gap', root);
+    var itemsEl = $('#fb-items', root);
+    var presetEl = $('#fb-preset', root);
+    var previewEl = $('#fb-preview', root);
+    var cssEl = $('#fb-css', root);
+    var htmlEl = $('#fb-html', root);
+
+    var SAVE_KEY = 'tool:flexbox-generator:state';
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function render() {
+      var dir = dirEl.value;
+      var justify = justifyEl.value;
+      var align = alignEl.value;
+      var wrap = wrapEl.value;
+      var gap = clamp(parseInt(gapEl.value, 10) || 0, 0, 64);
+      var count = clamp(parseInt(itemsEl.value, 10) || 4, 1, 12);
+
+      previewEl.style.flexDirection = dir;
+      previewEl.style.justifyContent = justify;
+      previewEl.style.alignItems = align;
+      previewEl.style.flexWrap = wrap;
+      previewEl.style.gap = gap + 'px';
+
+      previewEl.innerHTML = '';
+      var htmlLines = ['\x3cdiv class="flex-container"\x3e'];
+      for (var i = 1; i <= count; i++) {
+        previewEl.appendChild(el('div', { class: 'fb-item', text: 'Item ' + i }));
+        htmlLines.push('  \x3cdiv class="flex-item"\x3eItem ' + i + '\x3c/div\x3e');
+      }
+      htmlLines.push('\x3c/div\x3e');
+
+      cssEl.textContent = [
+        '.flex-container {',
+        '  display: flex;',
+        '  flex-direction: ' + dir + ';',
+        '  flex-wrap: ' + wrap + ';',
+        '  justify-content: ' + justify + ';',
+        '  align-items: ' + align + ';',
+        '  gap: ' + gap + 'px;',
+        '}'
+      ].join('\n');
+
+      htmlEl.textContent = htmlLines.join('\n');
+
+      Taste.store.set(SAVE_KEY, {
+        dir: dir, justify: justify, align: align, wrap: wrap, gap: gap, count: count
+      });
+    }
+
+    Taste.on(presetEl, 'change', function () {
+      var p = presetEl.value;
+      if (!p) return;
+      if (p === 'navbar') {
+        dirEl.value = 'row'; justifyEl.value = 'space-between'; alignEl.value = 'center'; wrapEl.value = 'nowrap'; gapEl.value = 16; itemsEl.value = 3;
+      } else if (p === 'center') {
+        dirEl.value = 'column'; justifyEl.value = 'center'; alignEl.value = 'center'; wrapEl.value = 'nowrap'; gapEl.value = 12; itemsEl.value = 2;
+      } else if (p === 'stack') {
+        dirEl.value = 'column'; justifyEl.value = 'flex-start'; alignEl.value = 'stretch'; wrapEl.value = 'nowrap'; gapEl.value = 10; itemsEl.value = 4;
+      } else if (p === 'pills') {
+        dirEl.value = 'row'; justifyEl.value = 'flex-start'; alignEl.value = 'center'; wrapEl.value = 'wrap'; gapEl.value = 8; itemsEl.value = 8;
+      }
+      render();
+    });
+
+    var actions = {
+      copycss: function () { Taste.copy(cssEl.textContent); },
+      copyhtml: function () { Taste.copy(htmlEl.textContent); },
+      reset: function () {
+        dirEl.value = 'row'; justifyEl.value = 'flex-start'; alignEl.value = 'center';
+        wrapEl.value = 'wrap'; gapEl.value = 12; itemsEl.value = 4; presetEl.value = '';
+        Taste.store.remove(SAVE_KEY);
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input, select', function (e) {
+      if (e.target === presetEl) return;
+      render();
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      dirEl.value = saved.dir || 'row';
+      justifyEl.value = saved.justify || 'flex-start';
+      alignEl.value = saved.align || 'center';
+      wrapEl.value = saved.wrap || 'wrap';
+      gapEl.value = saved.gap != null ? saved.gap : 12;
+      itemsEl.value = saved.count || 4;
+    }
+
+    render();
+  };
+</script>
