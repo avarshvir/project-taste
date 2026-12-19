@@ -1,0 +1,322 @@
+<!-- =========================================================================
+     Project Taste — tools/lorem-ipsum.html
+     Classic Lorem Ipsum placeholder text generator.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-text-paragraph"></i></div>
+  <div class="tool-header-text">
+    <h1>Lorem Ipsum</h1>
+    <p>Generate classic placeholder text as paragraphs, sentences, words, or HTML lists.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="li-count" style="margin:0 var(--sp-1) 0 0">Count</label>
+    <input id="li-count" class="input-taste" type="number" min="1" max="50" value="3" style="width:86px">
+
+    <label class="field-label" for="li-unit" style="margin:0 var(--sp-1) 0 var(--sp-2)">Unit</label>
+    <select id="li-unit" class="select-taste" style="width:auto">
+      <option value="paragraphs" selected>Paragraphs</option>
+      <option value="sentences">Sentences</option>
+      <option value="words">Words</option>
+      <option value="list">List Items</option>
+    </select>
+
+    <label class="field-label" for="li-format" style="margin:0 var(--sp-1) 0 var(--sp-2)">Format</label>
+    <select id="li-format" class="select-taste" style="width:auto">
+      <option value="plain" selected>Plain Text</option>
+      <option value="html">HTML</option>
+      <option value="markdown">Markdown</option>
+    </select>
+
+    <label class="check-inline">
+      <input type="checkbox" id="li-classic" checked>
+      Start with “Lorem ipsum…”
+    </label>
+  </div>
+
+  <div id="li-status" class="li-status" hidden></div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="generate">
+      <i class="bi bi-arrow-repeat"></i> Generate
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="li-stats"></div>
+
+  <div class="field">
+    <label class="field-label" for="li-output">Generated Text</label>
+    <textarea id="li-output" class="textarea-taste" rows="12"
+      placeholder="Generated Lorem Ipsum will appear here…" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<style>
+  .li-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .li-status.err {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+  }
+  .li-status.ok {
+    background: var(--badge-new-bg);
+    color: var(--badge-new-text);
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['lorem-ipsum'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var countEl = $('#li-count', root);
+    var unitEl = $('#li-unit', root);
+    var formatEl = $('#li-format', root);
+    var classicEl = $('#li-classic', root);
+    var statusEl = $('#li-status', root);
+    var statsEl = $('#li-stats', root);
+    var outputEl = $('#li-output', root);
+
+    var SAVE_KEY = 'tool:lorem-ipsum:settings';
+
+    var CLASSIC_OPENING = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.';
+
+    var WORDS = [
+      'lorem', 'ipsum', 'dolor', 'sit', 'amet', 'consectetur', 'adipiscing', 'elit',
+      'sed', 'do', 'eiusmod', 'tempor', 'incididunt', 'ut', 'labore', 'et', 'dolore',
+      'magna', 'aliqua', 'enim', 'ad', 'minim', 'veniam', 'quis', 'nostrud',
+      'exercitation', 'ullamco', 'laboris', 'nisi', 'aliquip', 'ex', 'ea', 'commodo',
+      'consequat', 'duis', 'aute', 'irure', 'in', 'reprehenderit', 'voluptate',
+      'velit', 'esse', 'cillum', 'fugiat', 'nulla', 'pariatur', 'excepteur', 'sint',
+      'occaecat', 'cupidatat', 'non', 'proident', 'sunt', 'culpa', 'qui', 'officia',
+      'deserunt', 'mollit', 'anim', 'id', 'est', 'laborum', 'curabitur', 'pretium',
+      'tincidunt', 'lacus', 'viverra', 'maecenas', 'accumsan', 'vel', 'facilisis',
+      'volutpat', 'placerat', 'vestibulum', 'lectus', 'mauris', 'ultrices', 'eros',
+      'cursus', 'turpis', 'massa', 'blandit', 'libero', 'volutpat', 'diam', 'donec',
+      'adipiscing', 'tristique', 'risus', 'nec', 'feugiat', 'fermentum', 'posuere',
+      'urna', 'ornare', 'suspendisse', 'potenti', 'nullam', 'ac', 'tortor', 'vitae',
+      'purus', 'faucibus', 'interdum', 'velit', 'laoreet', 'semper', 'auctor', 'neque'
+    ];
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pickWord(prev) {
+      var w = WORDS[randInt(0, WORDS.length - 1)];
+      if (w === prev) w = WORDS[(WORDS.indexOf(w) + 3) % WORDS.length];
+      return w;
+    }
+
+    function capitalize(str) {
+      return str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
+    }
+
+    function makeSentence(minWords, maxWords) {
+      var len = randInt(minWords || 8, maxWords || 16);
+      var list = [];
+      var prev = '';
+      for (var i = 0; i < len; i++) {
+        var w = pickWord(prev);
+        prev = w;
+        list.push(w);
+      }
+      if (len > 10 && Math.random() < 0.55) {
+        var commaIdx = randInt(3, len - 4);
+        list[commaIdx] += ',';
+      }
+      return capitalize(list.join(' ')) + '.';
+    }
+
+    function makeParagraph(isFirst, useClassic) {
+      var count = randInt(4, 6);
+      var sentences = [];
+      for (var i = 0; i < count; i++) {
+        if (isFirst && i === 0 && useClassic) {
+          sentences.push(CLASSIC_OPENING);
+        } else {
+          sentences.push(makeSentence(9, 17));
+        }
+      }
+      return sentences.join(' ');
+    }
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'li-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function updateStats(text) {
+      statsEl.innerHTML = '';
+      if (!text) return;
+      var plain = text.replace(/<[^>]+>/g, ' ').trim();
+      var words = plain ? plain.split(/\s+/).length : 0;
+      var chars = text.length;
+      var size = Taste.bytes(new Blob([text]).size);
+
+      [
+        ['bi-fonts', words + ' words'],
+        ['bi-type', chars + ' chars'],
+        ['bi-hdd', size]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function save() {
+      Taste.store.set(SAVE_KEY, {
+        count: parseInt(countEl.value, 10) || 3,
+        unit: unitEl.value,
+        format: formatEl.value,
+        classic: classicEl.checked
+      });
+    }
+
+    function generate() {
+      var count = parseInt(countEl.value, 10);
+      if (isNaN(count) || count < 1 || count > 50) {
+        showStatus('err', 'Count must be between 1 and 50.');
+        return;
+      }
+
+      var unit = unitEl.value;
+      var format = formatEl.value;
+      var useClassic = classicEl.checked;
+      var items = [];
+      var out = '';
+
+      if (unit === 'paragraphs') {
+        for (var i = 0; i < count; i++) {
+          items.push(makeParagraph(i === 0, useClassic));
+        }
+        if (format === 'html') {
+          out = items.map(function (p) { return '<p>' + p + '</p>'; }).join('\n');
+        } else {
+          out = items.join('\n\n');
+        }
+      } else if (unit === 'sentences') {
+        for (var s = 0; s < count; s++) {
+          items.push(s === 0 && useClassic ? CLASSIC_OPENING : makeSentence(8, 16));
+        }
+        if (format === 'html') {
+          out = '<p>' + items.join(' ') + '</p>';
+        } else {
+          out = items.join(' ');
+        }
+      } else if (unit === 'words') {
+        var base = useClassic ? ['Lorem', 'ipsum', 'dolor', 'sit', 'amet'] : [];
+        var prev = '';
+        for (var w = 0; w < count; w++) {
+          if (w < base.length) {
+            items.push(base[w]);
+            prev = base[w].toLowerCase();
+          } else {
+            var next = pickWord(prev);
+            prev = next;
+            items.push(w === 0 ? capitalize(next) : next);
+          }
+        }
+        out = items.join(' ');
+        if (format === 'html') out = '<p>' + out + '</p>';
+      } else if (unit === 'list') {
+        for (var l = 0; l < count; l++) {
+          items.push(l === 0 && useClassic ? CLASSIC_OPENING : makeSentence(5, 11));
+        }
+        if (format === 'html') {
+          out = '<ul>\n' + items.map(function (it) { return '  <li>' + it + '</li>'; }).join('\n') + '\n</ul>';
+        } else if (format === 'markdown') {
+          out = items.map(function (it) { return '- ' + it; }).join('\n');
+        } else {
+          out = items.map(function (it, idx) { return (idx + 1) + '. ' + it; }).join('\n');
+        }
+      }
+
+      outputEl.value = out;
+      updateStats(out);
+      showStatus('ok', 'Generated ' + count + ' ' + unit + ' (' + format + ').');
+      save();
+    }
+
+    var actions = {
+      generate: generate,
+      copy: function () {
+        Taste.copy(outputEl.value);
+      },
+      download: function () {
+        if (!outputEl.value) {
+          Taste.toast('Nothing to download', 'info');
+          return;
+        }
+        var ext = formatEl.value === 'html' ? 'html' : (formatEl.value === 'markdown' ? 'md' : 'txt');
+        var mime = formatEl.value === 'html' ? 'text/html' : 'text/plain';
+        Taste.download('lorem-ipsum.' + ext, outputEl.value, mime);
+      },
+      sample: function () {
+        countEl.value = 3;
+        unitEl.value = 'paragraphs';
+        formatEl.value = 'plain';
+        classicEl.checked = true;
+        generate();
+      },
+      clear: function () {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (event, node) {
+      event.preventDefault();
+      var fn = actions[node.dataset.act];
+      if (fn) fn();
+    });
+
+    Taste.on(root, 'change', 'select, input', generate);
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      countEl.value = saved.count || 3;
+      unitEl.value = saved.unit || 'paragraphs';
+      formatEl.value = saved.format || 'plain';
+      classicEl.checked = saved.classic !== false;
+    }
+
+    generate();
+  };
+</script>
