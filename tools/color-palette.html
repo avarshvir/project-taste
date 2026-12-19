@@ -1,0 +1,446 @@
+<!-- =========================================================================
+     Project Taste — tools/color-palette.html
+     Harmonious color palette generator with lockable swatches & CSS/JSON export.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-palette2"></i></div>
+  <div class="tool-header-text">
+    <h1>Color Palette</h1>
+    <p>Generate harmonious color palettes from a base color, lock favorites, and export CSS variables or JSON.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cp-hex" style="margin:0 var(--sp-1) 0 0">Base</label>
+    <input id="cp-picker" type="color" value="#0284c7" class="cp-color-picker" aria-label="Base color picker">
+    <input id="cp-hex" class="input-taste" type="text" value="#0284c7" maxlength="7"
+      style="width:108px;font-family:var(--font-mono)" spellcheck="false">
+
+    <label class="field-label" for="cp-harmony" style="margin:0 var(--sp-1) 0 var(--sp-2)">Harmony</label>
+    <select id="cp-harmony" class="select-taste" style="width:auto">
+      <option value="analogous" selected>Analogous</option>
+      <option value="complementary">Complementary</option>
+      <option value="split">Split-Complementary</option>
+      <option value="triadic">Triadic</option>
+      <option value="tetradic">Tetradic</option>
+      <option value="monochromatic">Monochromatic</option>
+      <option value="shades">Shades &amp; Tints</option>
+    </select>
+
+    <label class="field-label" for="cp-count" style="margin:0 var(--sp-1) 0 var(--sp-2)">Swatches</label>
+    <input id="cp-count" class="input-taste" type="number" min="3" max="10" value="5" style="width:76px">
+  </div>
+
+  <div id="cp-status" class="cp-status" hidden></div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="generate">
+      <i class="bi bi-palette"></i> Generate
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="random">
+      <i class="bi bi-shuffle"></i> Randomize
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copycss">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="copyjson">
+      <i class="bi bi-braces"></i> Copy JSON
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="download">
+      <i class="bi bi-download"></i> Download CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="unlockall">
+      <i class="bi bi-unlock"></i> Unlock All
+    </button>
+  </div>
+
+  <div class="cp-grid" id="cp-grid"></div>
+
+  <div class="field" style="margin-top:var(--sp-4)">
+    <label class="field-label" for="cp-export">CSS Custom Properties</label>
+    <pre id="cp-export" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .cp-color-picker {
+    width: 38px;
+    height: 38px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  .cp-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .cp-status.err {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+  }
+  .cp-status.ok {
+    background: var(--badge-new-bg);
+    color: var(--badge-new-text);
+  }
+  .cp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--sp-3);
+    margin-top: var(--sp-2);
+  }
+  .cp-swatch {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+  }
+  .cp-swatch-fill {
+    height: 112px;
+    padding: var(--sp-2);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .cp-swatch-fill:hover { opacity: 0.94; }
+  .cp-lock-btn {
+    border: none;
+    border-radius: var(--radius-sm);
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.22);
+    color: #fff;
+    cursor: pointer;
+  }
+  .cp-lock-btn.is-locked {
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .cp-contrast-tag {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    background: rgba(0, 0, 0, 0.18);
+  }
+  .cp-swatch-meta {
+    padding: var(--sp-3);
+    display: grid;
+    gap: 4px;
+  }
+  .cp-swatch-hex {
+    font-family: var(--font-mono);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-bold);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cp-swatch-sub {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['color-palette'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var pickerEl = $('#cp-picker', root);
+    var hexEl = $('#cp-hex', root);
+    var harmonyEl = $('#cp-harmony', root);
+    var countEl = $('#cp-count', root);
+    var statusEl = $('#cp-status', root);
+    var gridEl = $('#cp-grid', root);
+    var exportEl = $('#cp-export', root);
+
+    var SAVE_KEY = 'tool:color-palette:settings';
+    var palette = []; // [{ hex, locked }]
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function normalizeHex(str) {
+      var s = String(str || '').trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{3}$/.test(s)) {
+        s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+      }
+      if (!/^[0-9a-fA-F]{6}$/.test(s)) return null;
+      return '#' + s.toLowerCase();
+    }
+
+    function hexToRgb(hex) {
+      var n = parseInt(hex.slice(1), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(function (c) {
+        return clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0');
+      }).join('');
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var max = Math.max(r, g, b), min = Math.min(r, g, b);
+      var h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        var d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+      }
+      return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+
+    function hslToHex(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = clamp(s, 0, 100) / 100;
+      l = clamp(l, 0, 100) / 100;
+      var c = (1 - Math.abs(2 * l - 1)) * s;
+      var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      var m = l - c / 2;
+      var r = 0, g = 0, b = 0;
+      if (h < 60) { r = c; g = x; }
+      else if (h < 120) { r = x; g = c; }
+      else if (h < 180) { g = c; b = x; }
+      else if (h < 240) { g = x; b = c; }
+      else if (h < 300) { r = x; b = c; }
+      else { r = c; b = x; }
+      return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+    }
+
+    function relativeLuminance(rgb) {
+      var a = [rgb.r, rgb.g, rgb.b].map(function (v) {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    }
+
+    function bestTextColor(hex) {
+      return relativeLuminance(hexToRgb(hex)) > 0.36 ? '#0f172a' : '#ffffff';
+    }
+
+    function buildHarmony(baseHex, mode, count) {
+      var rgb = hexToRgb(baseHex);
+      var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+      var colors = [];
+
+      if (mode === 'shades') {
+        for (var i = 0; i < count; i++) {
+          var l = Math.round(16 + (74 * i) / Math.max(1, count - 1));
+          colors.push(hslToHex(hsl.h, hsl.s, l));
+        }
+        return colors;
+      }
+
+      if (mode === 'monochromatic') {
+        for (var m = 0; m < count; m++) {
+          var lStep = clamp(hsl.l + (m - Math.floor(count / 2)) * 12, 14, 88);
+          var sStep = clamp(hsl.s - Math.abs(m - Math.floor(count / 2)) * 6, 18, 95);
+          colors.push(hslToHex(hsl.h, sStep, lStep));
+        }
+        return colors;
+      }
+
+      var offsets = {
+        analogous: [0, -30, 30, -15, 15, -45, 45, -60, 60, 75],
+        complementary: [0, 180, 0, 180, 0, 180, 15, 195, -15, 165],
+        split: [0, 150, 210, 0, 150, 210, 30, 180, 120, 240],
+        triadic: [0, 120, 240, 0, 120, 240, 60, 180, 300, 30],
+        tetradic: [0, 90, 180, 270, 0, 90, 180, 270, 45, 225]
+      }[mode] || [0, 30, 60, 90, 120];
+
+      for (var k = 0; k < count; k++) {
+        var hue = hsl.h + offsets[k % offsets.length];
+        var lAdj = k >= 3 ? clamp(hsl.l + (k % 2 === 0 ? 14 : -14), 18, 84) : hsl.l;
+        colors.push(hslToHex(hue, hsl.s, lAdj));
+      }
+      return colors;
+    }
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'cp-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function buildCssString() {
+      var lines = [':root {'];
+      palette.forEach(function (item, i) {
+        lines.push('  --palette-' + (i + 1) + ': ' + item.hex + ';');
+      });
+      lines.push('}');
+      return lines.join('\n');
+    }
+
+    function render() {
+      gridEl.innerHTML = '';
+      palette.forEach(function (item, idx) {
+        var rgb = hexToRgb(item.hex);
+        var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+        var fg = bestTextColor(item.hex);
+        var hexUpper = item.hex.toUpperCase();
+
+        var lockBtn = el('button', {
+          class: 'cp-lock-btn' + (item.locked ? ' is-locked' : ''),
+          type: 'button',
+          title: item.locked ? 'Unlock color' : 'Lock color',
+          onclick: function (e) {
+            e.stopPropagation();
+            item.locked = !item.locked;
+            render();
+          }
+        }, [el('i', { class: 'bi ' + (item.locked ? 'bi-lock-fill' : 'bi-unlock') })]);
+
+        var fill = el('div', {
+          class: 'cp-swatch-fill',
+          style: 'background:' + item.hex + ';color:' + fg,
+          title: 'Click to copy ' + hexUpper,
+          onclick: function () { Taste.copy(hexUpper); }
+        }, [
+          el('span', { class: 'cp-contrast-tag', text: '#' + (idx + 1) }),
+          lockBtn
+        ]);
+
+        var copyBtn = el('button', {
+          class: 'copy-inline',
+          type: 'button',
+          title: 'Copy HEX',
+          onclick: function () { Taste.copy(hexUpper); }
+        }, [el('i', { class: 'bi bi-clipboard' })]);
+
+        var meta = el('div', { class: 'cp-swatch-meta' }, [
+          el('div', { class: 'cp-swatch-hex' }, [
+            el('span', { text: hexUpper }),
+            copyBtn
+          ]),
+          el('div', { class: 'cp-swatch-sub', text: 'rgb(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ')' }),
+          el('div', { class: 'cp-swatch-sub', text: 'hsl(' + hsl.h + '°, ' + hsl.s + '%, ' + hsl.l + '%)' })
+        ]);
+
+        gridEl.appendChild(el('div', { class: 'cp-swatch' }, [fill, meta]));
+      });
+
+      exportEl.textContent = buildCssString();
+    }
+
+    function save() {
+      Taste.store.set(SAVE_KEY, {
+        hex: hexEl.value,
+        harmony: harmonyEl.value,
+        count: parseInt(countEl.value, 10) || 5
+      });
+    }
+
+    function generate() {
+      var base = normalizeHex(hexEl.value);
+      if (!base) {
+        showStatus('err', 'Enter a valid 3- or 6-digit HEX color (e.g. #0284c7).');
+        return;
+      }
+      var count = clamp(parseInt(countEl.value, 10) || 5, 3, 10);
+      countEl.value = count;
+      pickerEl.value = base;
+      hexEl.value = base;
+
+      var generated = buildHarmony(base, harmonyEl.value, count);
+      var next = [];
+      for (var i = 0; i < count; i++) {
+        if (palette[i] && palette[i].locked) {
+          next.push(palette[i]);
+        } else {
+          next.push({ hex: generated[i], locked: false });
+        }
+      }
+      palette = next;
+      render();
+      showStatus('ok', 'Generated ' + count + '-color ' + harmonyEl.value + ' palette.');
+      save();
+    }
+
+    var actions = {
+      generate: generate,
+      random: function () {
+        var h = Math.floor(Math.random() * 360);
+        var s = 55 + Math.floor(Math.random() * 35);
+        var l = 42 + Math.floor(Math.random() * 20);
+        hexEl.value = hslToHex(h, s, l);
+        generate();
+      },
+      copycss: function () {
+        Taste.copy(buildCssString());
+      },
+      copyjson: function () {
+        var data = palette.map(function (p, i) {
+          var rgb = hexToRgb(p.hex);
+          var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+          return { name: 'palette-' + (i + 1), hex: p.hex.toUpperCase(), rgb: rgb, hsl: hsl };
+        });
+        Taste.copy(JSON.stringify(data, null, 2));
+      },
+      download: function () {
+        Taste.download('taste-palette.css', buildCssString(), 'text/css');
+      },
+      unlockall: function () {
+        palette.forEach(function (p) { p.locked = false; });
+        render();
+        Taste.toast('All swatches unlocked', 'info');
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (event, node) {
+      event.preventDefault();
+      var fn = actions[node.dataset.act];
+      if (fn) fn();
+    });
+
+    Taste.on(pickerEl, 'input', function () {
+      hexEl.value = pickerEl.value;
+      generate();
+    });
+
+    Taste.on(hexEl, 'change', generate);
+    Taste.on(harmonyEl, 'change', generate);
+    Taste.on(countEl, 'change', generate);
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      if (saved.hex) hexEl.value = saved.hex;
+      if (saved.harmony) harmonyEl.value = saved.harmony;
+      if (saved.count) countEl.value = saved.count;
+    }
+
+    generate();
+  };
+</script>
