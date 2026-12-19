@@ -868,7 +868,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "markdown-to-html",
@@ -877,7 +877,7 @@
       "icon": "bi-filetype-html",
       "desc": "Convert Markdown to clean HTML.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "html-to-markdown",
@@ -886,7 +886,7 @@
       "icon": "bi-markdown-fill",
       "desc": "Convert HTML back into Markdown.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "svg-optimizer",
@@ -897,7 +897,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "svg-preview",
@@ -906,7 +906,7 @@
       "icon": "bi-image",
       "desc": "Preview raw SVG markup live.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "base64-image",
@@ -915,7 +915,7 @@
       "icon": "bi-file-image",
       "desc": "Encode images to Base64 data URIs.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "image-resize",
@@ -924,7 +924,7 @@
       "icon": "bi-aspect-ratio",
       "desc": "Resize & compress images client-side.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "qr-generator",
@@ -935,7 +935,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "qr-scanner",
@@ -946,7 +946,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "favicon-generator",
@@ -957,7 +957,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "svg-sprite-generator",
@@ -968,7 +968,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "unix-timestamp",
@@ -979,7 +979,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "cron-generator",
@@ -990,7 +990,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "cron-parser",
@@ -1001,7 +1001,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "time-zone-converter",
@@ -1010,7 +1010,7 @@
       "icon": "bi-globe",
       "desc": "Convert times across time zones.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "regex-tester",
@@ -1021,7 +1021,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "regex-generator",
@@ -1032,7 +1032,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "regex-cheat-sheet",
@@ -1041,7 +1041,7 @@
       "icon": "bi-card-list",
       "desc": "Handy reference for regex syntax.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "url-parser",
@@ -1050,7 +1050,7 @@
       "icon": "bi-link-45deg",
       "desc": "Break a URL into its components.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "http-header-viewer",
@@ -1061,7 +1061,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "mime-finder",
@@ -1070,7 +1070,7 @@
       "icon": "bi-filetype-doc",
       "desc": "Look up MIME types by extension.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "http-status-lookup",
@@ -1079,7 +1079,7 @@
       "icon": "bi-signpost-split",
       "desc": "Explain any HTTP status code.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "curl-to-fetch-converter",
@@ -1090,7 +1090,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "curl-to-axios-converter",
@@ -1101,7 +1101,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "api-response-viewer",
@@ -1112,7 +1112,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "http-request-builder",
@@ -1123,7 +1123,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "cookie-parser",
@@ -1134,7 +1134,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "user-agent-analyzer",
@@ -1145,7 +1145,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "ip-cidr-calculator",
@@ -1156,7 +1156,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "ipv6-helper",
@@ -1167,7 +1167,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "docker-cheat-sheet",
@@ -1176,7 +1176,7 @@
       "icon": "bi-box",
       "desc": "Essential Docker commands reference.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "git-cheat-sheet",
@@ -1187,7 +1187,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "kubernetes-cheat-sheet",
@@ -1196,7 +1196,7 @@
       "icon": "bi-diagram-3",
       "desc": "Handy kubectl command reference.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "http-status-codes",
@@ -1205,7 +1205,7 @@
       "icon": "bi-signpost",
       "desc": "Full HTTP status code reference.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "postman-environment-generator",
@@ -1216,7 +1216,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "openapi-viewer",
@@ -1227,7 +1227,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "kubernetes-yaml-validator",
@@ -1238,7 +1238,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "docker-compose-formatter",
@@ -1249,7 +1249,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "terraform-formatter",
@@ -1260,7 +1260,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "nginx-config-formatter",
@@ -1271,7 +1271,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "apache-config-formatter",
@@ -1282,7 +1282,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "log-beautifier",
@@ -1293,7 +1293,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "stack-trace-cleaner",
@@ -1304,7 +1304,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "gitignore-generator",
@@ -1315,7 +1315,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "license-generator",
@@ -1326,7 +1326,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "semantic-version-comparator",
@@ -1337,7 +1337,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "changelog-generator",
@@ -1348,7 +1348,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"  
     },
     {
       "id": "commit-message-generator",
@@ -1359,7 +1359,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "conventional-commit-helper",
@@ -1370,7 +1370,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "mermaid-live-preview",
@@ -1381,7 +1381,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "plantuml-preview",
@@ -1392,7 +1392,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "ai-prompt-formatter",
@@ -1403,7 +1403,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "prompt-token-estimator",
@@ -1414,7 +1414,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     }
   ]
 }
