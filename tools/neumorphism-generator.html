@@ -1,0 +1,227 @@
+<!-- =========================================================================
+     Project Taste — tools/neumorphism-generator.html
+     Soft UI / Neumorphism CSS generator with live surface preview.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-square-half"></i></div>
+  <div class="tool-header-text">
+    <h1>Neumorphism Generator</h1>
+    <p>Generate soft extruded, pressed, concave, and convex neumorphic CSS styles.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div id="nm-stage" class="nm-stage">
+    <div id="nm-card" class="nm-card">Soft UI</div>
+  </div>
+
+  <div class="nm-controls">
+    <div class="field">
+      <label class="field-label" for="nm-color">Surface Color</label>
+      <div class="toolbar" style="margin:0">
+        <input id="nm-color" type="color" value="#e2e8f0" class="nm-color">
+        <input id="nm-hex" class="input-taste" type="text" value="#e2e8f0" maxlength="7"
+          style="width:104px;font-family:var(--font-mono)" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-shape">Shape</label>
+      <select id="nm-shape" class="select-taste">
+        <option value="flat" selected>Flat</option>
+        <option value="concave">Concave</option>
+        <option value="convex">Convex</option>
+        <option value="pressed">Pressed (Inset)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-light">Light Source</label>
+      <select id="nm-light" class="select-taste">
+        <option value="tl" selected>Top-Left</option>
+        <option value="tr">Top-Right</option>
+        <option value="bl">Bottom-Left</option>
+        <option value="br">Bottom-Right</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-dist">Distance: <strong id="nm-dist-v">12px</strong></label>
+      <input id="nm-dist" type="range" min="4" max="32" value="12" style="width:100%;accent-color:var(--accent)">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-blur">Blur: <strong id="nm-blur-v">24px</strong></label>
+      <input id="nm-blur" type="range" min="4" max="64" value="24" style="width:100%;accent-color:var(--accent)">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-intensity">Intensity: <strong id="nm-intensity-v">15%</strong></label>
+      <input id="nm-intensity" type="range" min="5" max="35" value="15" style="width:100%;accent-color:var(--accent)">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="nm-radius">Border Radius: <strong id="nm-radius-v">20px</strong></label>
+      <input id="nm-radius" type="range" min="0" max="60" value="20" style="width:100%;accent-color:var(--accent)">
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="dark">Dark Surface</button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Generated CSS</label>
+    <pre id="nm-css" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .nm-stage {
+    min-height: 220px;
+    display: grid;
+    place-items: center;
+    padding: var(--sp-5);
+    margin-bottom: var(--sp-4);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+  }
+  .nm-card {
+    width: 190px;
+    height: 120px;
+    display: grid;
+    place-items: center;
+    font-weight: var(--fw-semibold);
+  }
+  .nm-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-3);
+  }
+  .nm-color {
+    width: 40px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['neumorphism-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var stageEl = $('#nm-stage', root);
+    var cardEl = $('#nm-card', root);
+    var colorEl = $('#nm-color', root);
+    var hexEl = $('#nm-hex', root);
+    var shapeEl = $('#nm-shape', root);
+    var lightEl = $('#nm-light', root);
+    var distEl = $('#nm-dist', root);
+    var blurEl = $('#nm-blur', root);
+    var intensityEl = $('#nm-intensity', root);
+    var radiusEl = $('#nm-radius', root);
+    var cssEl = $('#nm-css', root);
+
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+    function adjustLuminance(hex, factor) {
+      var n = parseInt(hex.slice(1), 16);
+      var r = clamp(Math.round(((n >> 16) & 255) * (1 + factor)), 0, 255);
+      var g = clamp(Math.round(((n >> 8) & 255) * (1 + factor)), 0, 255);
+      var b = clamp(Math.round((n & 255) * (1 + factor)), 0, 255);
+      return '#' + [r, g, b].map(function (c) { return c.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    function textForBg(hex) {
+      var n = parseInt(hex.slice(1), 16);
+      var y = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      return y > 0.55 ? '#1e293b' : '#f1f5f9';
+    }
+
+    function render() {
+      var base = colorEl.value;
+      var shape = shapeEl.value;
+      var light = lightEl.value;
+      var dist = Number(distEl.value);
+      var blur = Number(blurEl.value);
+      var intensity = Number(intensityEl.value) / 100;
+      var radius = Number(radiusEl.value);
+
+      $('#nm-dist-v', root).textContent = dist + 'px';
+      $('#nm-blur-v', root).textContent = blur + 'px';
+      $('#nm-intensity-v', root).textContent = intensityEl.value + '%';
+      $('#nm-radius-v', root).textContent = radius + 'px';
+
+      var dx = (light === 'tl' || light === 'bl') ? dist : -dist;
+      var dy = (light === 'tl' || light === 'tr') ? dist : -dist;
+      var angle = { tl: 145, tr: 225, bl: 45, br: 315 }[light] || 145;
+
+      var dark = adjustLuminance(base, -intensity);
+      var bright = adjustLuminance(base, intensity);
+
+      var bg = base;
+      if (shape === 'concave') bg = 'linear-gradient(' + angle + 'deg, ' + dark + ', ' + bright + ')';
+      else if (shape === 'convex') bg = 'linear-gradient(' + angle + 'deg, ' + bright + ', ' + dark + ')';
+
+      var prefix = shape === 'pressed' ? 'inset ' : '';
+      var shadow = prefix + dx + 'px ' + dy + 'px ' + blur + 'px ' + dark + ', ' +
+                   prefix + (-dx) + 'px ' + (-dy) + 'px ' + blur + 'px ' + bright;
+
+      stageEl.style.background = base;
+      cardEl.style.background = bg;
+      cardEl.style.color = textForBg(base);
+      cardEl.style.borderRadius = radius + 'px';
+      cardEl.style.boxShadow = shadow;
+
+      cssEl.textContent = [
+        '.neumorphic {',
+        '  border-radius: ' + radius + 'px;',
+        '  background: ' + bg + ';',
+        '  box-shadow: ' + shadow + ';',
+        '}'
+      ].join('\n');
+    }
+
+    Taste.on(colorEl, 'input', function () { hexEl.value = colorEl.value; render(); });
+    Taste.on(hexEl, 'change', function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(hexEl.value.trim())) {
+        colorEl.value = hexEl.value.trim();
+        render();
+      }
+    });
+
+    var actions = {
+      copy: function () { Taste.copy(cssEl.textContent); },
+      dark: function () {
+        colorEl.value = '#1e293b'; hexEl.value = '#1e293b'; intensityEl.value = 22; render();
+      },
+      reset: function () {
+        colorEl.value = '#e2e8f0'; hexEl.value = '#e2e8f0'; shapeEl.value = 'flat';
+        lightEl.value = 'tl'; distEl.value = 12; blurEl.value = 24; intensityEl.value = 15; radiusEl.value = 20;
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input[type="range"], select', render);
+    render();
+  };
+</script>
