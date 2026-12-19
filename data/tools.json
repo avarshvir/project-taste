@@ -782,7 +782,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "gradient-generator",
@@ -793,7 +793,7 @@
       "badges": [
         "popular"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "shadow-generator",
@@ -802,7 +802,7 @@
       "icon": "bi-square",
       "desc": "Design box-shadow & text-shadow.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "glassmorphism-generator",
@@ -813,7 +813,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "neumorphism-generator",
