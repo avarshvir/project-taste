@@ -631,7 +631,7 @@
       "icon": "bi-text-paragraph",
       "desc": "Classic placeholder text generator.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "color-palette",
@@ -640,7 +640,7 @@
       "icon": "bi-palette2",
       "desc": "Generate harmonious color palettes.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "dot-env-generator",
@@ -651,7 +651,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "html-formatter",
