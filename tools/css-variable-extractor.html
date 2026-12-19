@@ -1,0 +1,317 @@
+<!-- =========================================================================
+     Project Taste — tools/css-variable-extractor.html
+     Extract CSS custom properties (--vars) & var() references from CSS code.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-eyedropper"></i></div>
+  <div class="tool-header-text">
+    <h1>CSS Variable Extractor</h1>
+    <p>Extract custom property declarations, spot color tokens, and export as JSON or :root CSS.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cve-format" style="margin:0 var(--sp-1) 0 0">Export Format</label>
+    <select id="cve-format" class="select-taste" style="width:auto">
+      <option value="json" selected>JSON</option>
+      <option value="css">:root CSS</option>
+      <option value="js">JS Object</option>
+    </select>
+
+    <label class="check-inline">
+      <input type="checkbox" id="cve-dedupe" checked>
+      Deduplicate (keep last)
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="cve-sort">
+      Sort alphabetically
+    </label>
+  </div>
+
+  <div id="cve-status" class="cve-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="cve-input">
+        Input CSS <span class="field-hint">Drop a .css file here</span>
+      </label>
+      <textarea id="cve-input" class="textarea-taste" rows="12"
+        placeholder=":root { --accent: #0284c7; --radius: 8px; }" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="cve-output">Exported Variables</label>
+      <textarea id="cve-output" class="textarea-taste" rows="12"
+        placeholder="Extracted variables appear here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="extract">
+      <i class="bi bi-eyedropper"></i> Extract
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy Export
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="cve-stats"></div>
+  <div id="cve-list" class="cve-list"></div>
+</div>
+
+<style>
+  .cve-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .cve-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .cve-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+  .cve-list {
+    display: grid;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+  }
+  .cve-row {
+    display: grid;
+    grid-template-columns: auto minmax(150px, 1fr) minmax(150px, 1.4fr) auto auto;
+    gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+  }
+  .cve-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+  }
+  .cve-name { font-weight: var(--fw-semibold); color: var(--accent); overflow-wrap: anywhere; }
+  .cve-val  { color: var(--text); overflow-wrap: anywhere; }
+  .cve-uses { font-size: var(--fs-xs); color: var(--text-muted); }
+  @media (max-width: 680px) {
+    .cve-row { grid-template-columns: auto 1fr auto; }
+    .cve-val { grid-column: 1 / -1; }
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['css-variable-extractor'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var formatEl = $('#cve-format', root);
+    var dedupeEl = $('#cve-dedupe', root);
+    var sortEl = $('#cve-sort', root);
+    var statusEl = $('#cve-status', root);
+    var inputEl = $('#cve-input', root);
+    var outputEl = $('#cve-output', root);
+    var statsEl = $('#cve-stats', root);
+    var listEl = $('#cve-list', root);
+
+    var SAVE_KEY = 'tool:css-variable-extractor:state';
+
+    var SAMPLE = [
+      ':root {',
+      '  --accent: #0284c7;',
+      '  --accent-hover: #0369a1;',
+      '  --surface: #ffffff;',
+      '  --text-main: #0f172a;',
+      '  --radius-md: 8px;',
+      '  --space-4: 1rem;',
+      '}',
+      '.btn {',
+      '  background: var(--accent);',
+      '  color: var(--surface);',
+      '  border-radius: var(--radius-md);',
+      '  padding: var(--space-4);',
+      '}',
+      '.btn:hover { background: var(--accent-hover); }'
+    ].join('\n');
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'cve-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function looksLikeColor(val) {
+      return /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|oklch|lab)\()/i.test(val.trim());
+    }
+
+    function extract() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        listEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+
+      var clean = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+      var declRe = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);?/g;
+      var useRe = /var\(\s*(--[A-Za-z0-9_-]+)/g;
+
+      var uses = {};
+      var uMatch;
+      while ((uMatch = useRe.exec(clean)) !== null) {
+        uses[uMatch[1]] = (uses[uMatch[1]] || 0) + 1;
+      }
+
+      var found = [];
+      var dMatch;
+      while ((dMatch = declRe.exec(clean)) !== null) {
+        found.push({ name: dMatch[1].trim(), value: dMatch[2].trim() });
+      }
+
+      if (dedupeEl.checked) {
+        var map = {};
+        var order = [];
+        found.forEach(function (item) {
+          if (!map[item.name]) order.push(item.name);
+          map[item.name] = item.value;
+        });
+        found = order.map(function (name) { return { name: name, value: map[name] }; });
+      }
+
+      if (sortEl.checked) {
+        found.sort(function (a, b) { return a.name.localeCompare(b.name); });
+      }
+
+      if (!found.length) {
+        outputEl.value = '';
+        listEl.innerHTML = '';
+        statsEl.innerHTML = '';
+        showStatus('err', 'No CSS custom properties (--name: value) found.');
+        return;
+      }
+
+      var fmt = formatEl.value;
+      if (fmt === 'json') {
+        var obj = {};
+        found.forEach(function (it) { obj[it.name] = it.value; });
+        outputEl.value = JSON.stringify(obj, null, 2);
+      } else if (fmt === 'css') {
+        outputEl.value = ':root {\n' + found.map(function (it) {
+          return '  ' + it.name + ': ' + it.value + ';';
+        }).join('\n') + '\n}';
+      } else {
+        outputEl.value = 'const tokens = {\n' + found.map(function (it) {
+          var key = it.name.replace(/^--/, '').replace(/-([a-z0-9])/gi, function (_, c) {
+            return c.toUpperCase();
+          });
+          return '  ' + key + ': ' + JSON.stringify(it.value) + ',';
+        }).join('\n') + '\n};';
+      }
+
+      var colorCount = 0;
+      listEl.innerHTML = '';
+      found.forEach(function (it) {
+        var isColor = looksLikeColor(it.value);
+        if (isColor) colorCount++;
+        var swatch = el('span', {
+          class: 'cve-swatch',
+          style: isColor ? ('background:' + it.value) : 'opacity:0.25'
+        });
+        var copyBtn = el('button', {
+          class: 'copy-inline',
+          type: 'button',
+          title: 'Copy var(' + it.name + ')',
+          onclick: function () { Taste.copy('var(' + it.name + ')'); }
+        }, [el('i', { class: 'bi bi-clipboard' })]);
+
+        listEl.appendChild(el('div', { class: 'cve-row' }, [
+          swatch,
+          el('span', { class: 'cve-name', text: it.name }),
+          el('span', { class: 'cve-val', text: it.value }),
+          el('span', { class: 'cve-uses', text: (uses[it.name] || 0) + ' uses' }),
+          copyBtn
+        ]));
+      });
+
+      statsEl.innerHTML = '';
+      [
+        ['bi-code-square', found.length + ' variables'],
+        ['bi-palette', colorCount + ' colors']
+      ].forEach(function (s) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + s[0] }),
+          el('strong', { text: s[1] })
+        ]));
+      });
+
+      showStatus('ok', 'Extracted ' + found.length + ' CSS variable(s).');
+      Taste.store.set(SAVE_KEY, {
+        input: raw,
+        format: fmt,
+        dedupe: dedupeEl.checked,
+        sort: sortEl.checked
+      });
+    }
+
+    var actions = {
+      extract: extract,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        if (!outputEl.value) { Taste.toast('Nothing to download', 'info'); return; }
+        var ext = formatEl.value === 'css' ? 'css' : (formatEl.value === 'js' ? 'js' : 'json');
+        Taste.download('css-variables.' + ext, outputEl.value, 'text/plain');
+      },
+      sample: function () { inputEl.value = SAMPLE; extract(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        listEl.innerHTML = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'change', 'select, input[type="checkbox"]', extract);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; extract(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      formatEl.value = saved.format || 'json';
+      dedupeEl.checked = saved.dedupe !== false;
+      sortEl.checked = Boolean(saved.sort);
+      if (saved.input) { inputEl.value = saved.input; extract(); }
+    }
+  };
+</script>
