@@ -1,0 +1,242 @@
+<!-- =========================================================================
+     Project Taste — tools/html-formatter.html
+     Zero-dependency HTML beautifier & indenter.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-filetype-html"></i></div>
+  <div class="tool-header-text">
+    <h1>HTML Formatter</h1>
+    <p>Beautify and indent messy or minified HTML markup locally in your browser.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="hf-indent" style="margin:0 var(--sp-1) 0 0">Indent</label>
+    <select id="hf-indent" class="select-taste" style="width:auto">
+      <option value="2" selected>2 spaces</option>
+      <option value="4">4 spaces</option>
+      <option value="tab">Tab</option>
+    </select>
+
+    <label class="check-inline">
+      <input type="checkbox" id="hf-preserve-comments" checked>
+      Keep comments
+    </label>
+  </div>
+
+  <div id="hf-status" class="hf-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="hf-input">
+        Input HTML <span class="field-hint">Drop an .html file here</span>
+      </label>
+      <textarea id="hf-input" class="textarea-taste" rows="14"
+        placeholder="Paste HTML here…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="hf-output">Formatted HTML</label>
+      <textarea id="hf-output" class="textarea-taste" rows="14"
+        placeholder="Formatted output appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format">
+      <i class="bi bi-code-slash"></i> Format HTML
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="hf-stats"></div>
+</div>
+
+<style>
+  .hf-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .hf-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .hf-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['html-formatter'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var indentEl = $('#hf-indent', root);
+    var commentsEl = $('#hf-preserve-comments', root);
+    var statusEl = $('#hf-status', root);
+    var inputEl = $('#hf-input', root);
+    var outputEl = $('#hf-output', root);
+    var statsEl = $('#hf-stats', root);
+
+    var SAVE_KEY = 'tool:html-formatter:state';
+
+    var VOID_TAGS = {
+      area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1,
+      link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1
+    };
+
+    var SAMPLE = [
+      '\x3c!DOCTYPE html\x3e',
+      '\x3chtml lang="en"\x3e',
+      '\x3chead\x3e\x3cmeta charset="UTF-8"\x3e\x3ctitle\x3eDemo\x3c/title\x3e\x3c/head\x3e',
+      '\x3cbody\x3e',
+      '\x3c!-- Main Card --\x3e',
+      '\x3cmain class="card"\x3e\x3ch1\x3eProject Taste\x3c/h1\x3e',
+      '\x3cp\x3eFast, \x3cstrong\x3elocal-first\x3c/strong\x3e developer utilities.\x3c/p\x3e',
+      '\x3cul\x3e\x3cli\x3eHTML\x3c/li\x3e\x3cli\x3eCSS\x3c/li\x3e\x3cli\x3eJS\x3c/li\x3e\x3c/ul\x3e',
+      '\x3c/main\x3e\x3c/body\x3e\x3c/html\x3e'
+    ].join('');
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'hf-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function formatHtml(src, indentStr, keepComments) {
+      var html = String(src || '');
+      var rawBlocks = [];
+
+      // Protect <pre>, <textarea>, <script>, <style> contents verbatim
+      var rawRe = new RegExp('\x3c(pre|textarea|script|style)(\\b[^\x3e]*)?\x3e([\\s\\S]*?)\x3c\\/\\1\x3e', 'gi');
+      html = html.replace(rawRe, function (match) {
+        var idx = rawBlocks.push(match) - 1;
+        return '__TASTE_RAW_' + idx + '__';
+      });
+
+      if (!keepComments) {
+        html = html.replace(/\x3c!--[\s\S]*?--\x3e/g, '');
+      }
+
+      var tokenRe = /\x3c!--[\s\S]*?--\x3e|\x3c![A-Za-z][^\x3e]*\x3e|\x3c\/?[A-Za-z][^\x3e]*\x3e|[^\x3c]+/g;
+      var tokens = html.match(tokenRe) || [];
+      var depth = 0;
+      var lines = [];
+
+      for (var i = 0; i < tokens.length; i++) {
+        var tok = tokens[i].trim();
+        if (!tok) continue;
+
+        if (tok.indexOf('\x3c!--') === 0 || tok.indexOf('\x3c!') === 0) {
+          lines.push(indentStr.repeat(depth) + tok);
+        } else if (tok.indexOf('\x3c/') === 0) {
+          depth = Math.max(0, depth - 1);
+          lines.push(indentStr.repeat(depth) + tok);
+        } else if (tok.charAt(0) === '\x3c') {
+          var m = tok.match(/^\x3c([A-Za-z0-9:-]+)/);
+          var tagName = m ? m[1].toLowerCase() : '';
+          var isVoid = /\/>\s*$/.test(tok) || Boolean(VOID_TAGS[tagName]);
+          lines.push(indentStr.repeat(depth) + tok.replace(/\s+/g, ' '));
+          if (!isVoid) depth++;
+        } else {
+          var normalized = tok.replace(/\s+/g, ' ');
+          lines.push(indentStr.repeat(depth) + normalized);
+        }
+      }
+
+      return lines.join('\n').replace(/__TASTE_RAW_(\d+)__/g, function (_, idx) {
+        return rawBlocks[Number(idx)];
+      });
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      [
+        ['bi-list-ol', output.split('\n').length + ' lines'],
+        ['bi-file-earmark', 'In: ' + Taste.bytes(new Blob([input]).size)],
+        ['bi-file-earmark-check', 'Out: ' + Taste.bytes(new Blob([output]).size)]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var indentStr = indentEl.value === 'tab' ? '\t' : ' '.repeat(parseInt(indentEl.value, 10) || 2);
+      var formatted = formatHtml(raw, indentStr, commentsEl.checked);
+      outputEl.value = formatted;
+      updateStats(raw, formatted);
+      showStatus('ok', 'Formatted HTML (' + formatted.split('\n').length + ' lines).');
+      Taste.store.set(SAVE_KEY, {
+        input: raw,
+        indent: indentEl.value,
+        comments: commentsEl.checked
+      });
+    }
+
+    var actions = {
+      format: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('formatted.html', outputEl.value, 'text/html')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'change', 'select, input[type="checkbox"]', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      indentEl.value = saved.indent || '2';
+      commentsEl.checked = saved.comments !== false;
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
