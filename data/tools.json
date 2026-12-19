@@ -660,7 +660,7 @@
       "icon": "bi-filetype-html",
       "desc": "Beautify & indent HTML markup.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "css-beautifier",
@@ -669,7 +669,7 @@
       "icon": "bi-filetype-css",
       "desc": "Format & tidy CSS code.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "js-beautifier",
@@ -678,7 +678,7 @@
       "icon": "bi-filetype-js",
       "desc": "Beautify minified JavaScript.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "css-minifier",
@@ -687,7 +687,7 @@
       "icon": "bi-arrows-collapse",
       "desc": "Minify CSS to reduce file size.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "js-minifier",
@@ -696,7 +696,7 @@
       "icon": "bi-arrows-collapse",
       "desc": "Minify JavaScript for production.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "html-minifier",
@@ -705,7 +705,7 @@
       "icon": "bi-arrows-collapse",
       "desc": "Compress HTML markup.",
       "badges": [],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "css-grid-generator",
