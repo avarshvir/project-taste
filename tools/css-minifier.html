@@ -1,0 +1,251 @@
+<!-- =========================================================================
+     Project Taste — tools/css-minifier.html
+     Zero-dependency CSS minifier with string & license comment preservation.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrows-collapse"></i></div>
+  <div class="tool-header-text">
+    <h1>CSS Minifier</h1>
+    <p>Compress CSS stylesheets by stripping comments, whitespace, and redundant semicolons.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="check-inline">
+      <input type="checkbox" id="cm-keep-license" checked>
+      Keep /*! license */ comments
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" id="cm-strip-semi" checked>
+      Remove trailing semicolons
+    </label>
+  </div>
+
+  <div id="cm-status" class="cm-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="cm-input">
+        Input CSS <span class="field-hint">Drop a .css file here</span>
+      </label>
+      <textarea id="cm-input" class="textarea-taste" rows="14"
+        placeholder="Paste CSS to minify…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="cm-output">Minified CSS</label>
+      <textarea id="cm-output" class="textarea-taste" rows="14"
+        placeholder="Minified CSS appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="minify">
+      <i class="bi bi-arrows-collapse"></i> Minify CSS
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="cm-stats"></div>
+</div>
+
+<style>
+  .cm-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .cm-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .cm-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['css-minifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var licenseEl = $('#cm-keep-license', root);
+    var semiEl = $('#cm-strip-semi', root);
+    var statusEl = $('#cm-status', root);
+    var inputEl = $('#cm-input', root);
+    var outputEl = $('#cm-output', root);
+    var statsEl = $('#cm-stats', root);
+
+    var SAVE_KEY = 'tool:css-minifier:state';
+
+    var SAMPLE = [
+      '/*! Project Taste Demo */',
+      '/* Primary button styles */',
+      '.btn-primary {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  padding: 10px 18px;',
+      '  color: #ffffff;',
+      '  background-color: #0284c7;',
+      '  border-radius: 8px;',
+      '}',
+      '',
+      '.btn-primary:hover {',
+      '  background-color: #0369a1;',
+      '}'
+    ].join('\n');
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'cm-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function minifyCss(src, keepLicense, stripTrailingSemi) {
+      var tokens = [];
+      var out = '';
+      var i = 0;
+      var len = src.length;
+
+      // Protect strings & optional license comments
+      while (i < len) {
+        var ch = src[i];
+        var next = src[i + 1];
+
+        if (ch === '"' || ch === "'") {
+          var start = i;
+          var q = ch;
+          i++;
+          while (i < len) {
+            if (src[i] === '\\' && i + 1 < len) { i += 2; continue; }
+            if (src[i] === q) { i++; break; }
+            i++;
+          }
+          var idx = tokens.push(src.slice(start, i)) - 1;
+          out += '__CSS_TOK_' + idx + '__';
+          continue;
+        }
+
+        if (ch === '/' && next === '*') {
+          var end = src.indexOf('*/', i + 2);
+          var comment = end === -1 ? src.slice(i) : src.slice(i, end + 2);
+          if (keepLicense && comment.indexOf('/*!') === 0) {
+            var cIdx = tokens.push(comment) - 1;
+            out += '__CSS_TOK_' + cIdx + '__';
+          }
+          i = end === -1 ? len : end + 2;
+          continue;
+        }
+
+        out += ch;
+        i++;
+      }
+
+      out = out
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([{}:;,>~+])\s*/g, '$1')
+        .replace(/;+/g, ';');
+
+      if (stripTrailingSemi) {
+        out = out.replace(/;}/g, '}');
+      }
+
+      return out.trim().replace(/__CSS_TOK_(\d+)__/g, function (_, idx) {
+        return tokens[Number(idx)];
+      });
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      var inBytes = new Blob([input]).size;
+      var outBytes = new Blob([output]).size;
+      var saved = Math.max(0, inBytes - outBytes);
+      var pct = inBytes > 0 ? ((saved / inBytes) * 100).toFixed(1) : '0.0';
+
+      [
+        ['bi-file-earmark', 'In: ' + Taste.bytes(inBytes)],
+        ['bi-file-earmark-zip', 'Out: ' + Taste.bytes(outBytes)],
+        ['bi-graph-down-arrow', 'Saved: ' + Taste.bytes(saved) + ' (' + pct + '%)']
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var min = minifyCss(raw, licenseEl.checked, semiEl.checked);
+      outputEl.value = min;
+      updateStats(raw, min);
+      showStatus('ok', 'CSS minified successfully.');
+      Taste.store.set(SAVE_KEY, {
+        input: raw,
+        license: licenseEl.checked,
+        semi: semiEl.checked
+      });
+    }
+
+    var actions = {
+      minify: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('styles.min.css', outputEl.value, 'text/css')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'change', 'input[type="checkbox"]', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      licenseEl.checked = saved.license !== false;
+      semiEl.checked = saved.semi !== false;
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
