@@ -1,0 +1,271 @@
+<!-- =========================================================================
+     Project Taste — tools/css-clamp-generator.html
+     Fluid responsive CSS clamp() calculator with interactive viewport preview.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrows-angle-expand"></i></div>
+  <div class="tool-header-text">
+    <h1>CSS Clamp Generator</h1>
+    <p>Calculate fluid responsive clamp() formulas across viewport widths with live size simulation.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cl-min-val" style="margin:0 var(--sp-1) 0 0">Min Size (px)</label>
+    <input id="cl-min-val" class="input-taste" type="number" step="1" value="18" style="width:84px">
+
+    <label class="field-label" for="cl-max-val" style="margin:0 var(--sp-1) 0 var(--sp-2)">Max Size (px)</label>
+    <input id="cl-max-val" class="input-taste" type="number" step="1" value="44" style="width:84px">
+
+    <label class="field-label" for="cl-min-vp" style="margin:0 var(--sp-1) 0 var(--sp-2)">Min Viewport (px)</label>
+    <input id="cl-min-vp" class="input-taste" type="number" step="10" value="375" style="width:90px">
+
+    <label class="field-label" for="cl-max-vp" style="margin:0 var(--sp-1) 0 var(--sp-2)">Max Viewport (px)</label>
+    <input id="cl-max-vp" class="input-taste" type="number" step="10" value="1280" style="width:90px">
+  </div>
+
+  <div class="toolbar">
+    <label class="field-label" for="cl-root" style="margin:0 var(--sp-1) 0 0">Root (px)</label>
+    <input id="cl-root" class="input-taste" type="number" min="10" max="24" value="16" style="width:74px">
+
+    <label class="field-label" for="cl-unit" style="margin:0 var(--sp-1) 0 var(--sp-2)">Unit</label>
+    <select id="cl-unit" class="select-taste" style="width:auto">
+      <option value="rem" selected>rem + vw</option>
+      <option value="px">px + vw</option>
+    </select>
+
+    <label class="field-label" for="cl-prop" style="margin:0 var(--sp-1) 0 var(--sp-2)">Property</label>
+    <select id="cl-prop" class="select-taste" style="width:auto">
+      <option value="font-size" selected>font-size</option>
+      <option value="padding">padding</option>
+      <option value="gap">gap</option>
+      <option value="width">width</option>
+    </select>
+
+    <label class="field-label" for="cl-preset" style="margin:0 var(--sp-1) 0 var(--sp-2)">Preset</label>
+    <select id="cl-preset" class="select-taste" style="width:auto">
+      <option value="">Choose preset…</option>
+      <option value="h1">Fluid H1 (28 → 56px)</option>
+      <option value="body">Fluid Body (15 → 18px)</option>
+      <option value="pad">Section Padding (24 → 80px)</option>
+      <option value="gap">Grid Gap (12 → 32px)</option>
+    </select>
+  </div>
+
+  <div id="cl-status" class="cl-status" hidden></div>
+
+  <div class="field">
+    <label class="field-label">Generated CSS</label>
+    <pre id="cl-output" class="code-output"></pre>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy Declaration
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="copyval">
+      <i class="bi bi-clipboard"></i> Copy clamp() Only
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="cl-sim">
+    <div class="cl-sim-head">
+      <label class="field-label" for="cl-sim-vp" style="margin:0">
+        Simulate Viewport Width: <strong id="cl-sim-vp-label">768px</strong>
+      </label>
+      <span class="stat-chip">Computed: <strong id="cl-sim-size">—</strong></span>
+    </div>
+    <input id="cl-sim-vp" type="range" min="320" max="1920" value="768" style="width:100%;accent-color:var(--accent)">
+    <div id="cl-preview-text" class="cl-preview-text">A little taste of fluid typography.</div>
+  </div>
+</div>
+
+<style>
+  .cl-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .cl-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .cl-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+  .cl-sim {
+    margin-top: var(--sp-4);
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .cl-sim-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .cl-preview-text {
+    padding: var(--sp-3);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-weight: var(--fw-semibold);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['css-clamp-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var minValEl = $('#cl-min-val', root);
+    var maxValEl = $('#cl-max-val', root);
+    var minVpEl = $('#cl-min-vp', root);
+    var maxVpEl = $('#cl-max-vp', root);
+    var rootEl = $('#cl-root', root);
+    var unitEl = $('#cl-unit', root);
+    var propEl = $('#cl-prop', root);
+    var presetEl = $('#cl-preset', root);
+    var statusEl = $('#cl-status', root);
+    var outputEl = $('#cl-output', root);
+    var simVpEl = $('#cl-sim-vp', root);
+    var simVpLabelEl = $('#cl-sim-vp-label', root);
+    var simSizeEl = $('#cl-sim-size', root);
+    var previewTextEl = $('#cl-preview-text', root);
+
+    var SAVE_KEY = 'tool:css-clamp-generator:state';
+    var lastClamp = '';
+
+    function round(n) {
+      return Number(n.toFixed(4));
+    }
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'cl-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function compute() {
+      var minVal = parseFloat(minValEl.value);
+      var maxVal = parseFloat(maxValEl.value);
+      var minVp = parseFloat(minVpEl.value);
+      var maxVp = parseFloat(maxVpEl.value);
+      var base = parseFloat(rootEl.value) || 16;
+      var unit = unitEl.value;
+      var prop = propEl.value;
+
+      if ([minVal, maxVal, minVp, maxVp].some(isNaN)) {
+        showStatus('err', 'Please enter valid numeric values.');
+        return;
+      }
+      if (maxVp <= minVp) {
+        showStatus('err', 'Max Viewport must be greater than Min Viewport.');
+        return;
+      }
+
+      var slope = (maxVal - minVal) / (maxVp - minVp);
+      var interceptPx = minVal - slope * minVp;
+      var vw = round(slope * 100);
+
+      var low = Math.min(minVal, maxVal);
+      var high = Math.max(minVal, maxVal);
+      var clampVal = '';
+
+      if (unit === 'rem') {
+        var minRem = round(low / base) + 'rem';
+        var maxRem = round(high / base) + 'rem';
+        var intRem = round(interceptPx / base);
+        var sign = vw >= 0 ? ' + ' : ' - ';
+        clampVal = 'clamp(' + minRem + ', ' + intRem + 'rem' + sign + Math.abs(vw) + 'vw, ' + maxRem + ')';
+      } else {
+        var intPx = round(interceptPx);
+        var signPx = vw >= 0 ? ' + ' : ' - ';
+        clampVal = 'clamp(' + round(low) + 'px, ' + intPx + 'px' + signPx + Math.abs(vw) + 'vw, ' + round(high) + 'px)';
+      }
+
+      lastClamp = clampVal;
+      outputEl.textContent = prop + ': ' + clampVal + ';';
+      statusEl.hidden = true;
+
+      // Update simulator
+      var simVp = parseFloat(simVpEl.value) || 768;
+      simVpLabelEl.textContent = simVp + 'px';
+      var preferred = interceptPx + slope * simVp;
+      var computed = Math.min(high, Math.max(low, preferred));
+      simSizeEl.textContent = computed.toFixed(2) + 'px (' + (computed / base).toFixed(3) + 'rem)';
+      previewTextEl.style.fontSize = Math.min(72, Math.max(12, computed)) + 'px';
+
+      Taste.store.set(SAVE_KEY, {
+        minVal: minVal, maxVal: maxVal, minVp: minVp, maxVp: maxVp,
+        base: base, unit: unit, prop: prop
+      });
+    }
+
+    Taste.on(presetEl, 'change', function () {
+      var p = presetEl.value;
+      if (!p) return;
+      if (p === 'h1') { minValEl.value = 28; maxValEl.value = 56; propEl.value = 'font-size'; }
+      else if (p === 'body') { minValEl.value = 15; maxValEl.value = 18; propEl.value = 'font-size'; }
+      else if (p === 'pad') { minValEl.value = 24; maxValEl.value = 80; propEl.value = 'padding'; }
+      else if (p === 'gap') { minValEl.value = 12; maxValEl.value = 32; propEl.value = 'gap'; }
+      compute();
+    });
+
+    var actions = {
+      copy: function () { Taste.copy(outputEl.textContent); },
+      copyval: function () { Taste.copy(lastClamp); },
+      reset: function () {
+        minValEl.value = 18; maxValEl.value = 44; minVpEl.value = 375; maxVpEl.value = 1280;
+        rootEl.value = 16; unitEl.value = 'rem'; propEl.value = 'font-size';
+        presetEl.value = ''; simVpEl.value = 768;
+        Taste.store.remove(SAVE_KEY);
+        compute();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input, select', function (e) {
+      if (e.target === presetEl) return;
+      compute();
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      minValEl.value = saved.minVal != null ? saved.minVal : 18;
+      maxValEl.value = saved.maxVal != null ? saved.maxVal : 44;
+      minVpEl.value = saved.minVp != null ? saved.minVp : 375;
+      maxVpEl.value = saved.maxVp != null ? saved.maxVp : 1280;
+      rootEl.value = saved.base || 16;
+      unitEl.value = saved.unit || 'rem';
+      propEl.value = saved.prop || 'font-size';
+    }
+
+    compute();
+  };
+</script>
