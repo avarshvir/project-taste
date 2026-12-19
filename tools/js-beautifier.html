@@ -1,0 +1,314 @@
+<!-- =========================================================================
+     Project Taste — tools/js-beautifier.html
+     Zero-dependency JavaScript beautifier with string & comment preservation.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-filetype-js"></i></div>
+  <div class="tool-header-text">
+    <h1>JS Beautifier</h1>
+    <p>Format and indent minified or unformatted JavaScript code locally in your browser.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="jb-indent" style="margin:0 var(--sp-1) 0 0">Indent</label>
+    <select id="jb-indent" class="select-taste" style="width:auto">
+      <option value="2" selected>2 spaces</option>
+      <option value="4">4 spaces</option>
+      <option value="tab">Tab</option>
+    </select>
+  </div>
+
+  <div id="jb-status" class="jb-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="jb-input">
+        Input JavaScript <span class="field-hint">Drop a .js file here</span>
+      </label>
+      <textarea id="jb-input" class="textarea-taste" rows="14"
+        placeholder="function greet(name){if(!name){return 'Hi';}return `Hello, ${name}!`;}" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="jb-output">Beautified JavaScript</label>
+      <textarea id="jb-output" class="textarea-taste" rows="14"
+        placeholder="Formatted JavaScript appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format">
+      <i class="bi bi-stars"></i> Beautify JS
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="jb-stats"></div>
+</div>
+
+<style>
+  .jb-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .jb-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .jb-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['js-beautifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var indentEl = $('#jb-indent', root);
+    var statusEl = $('#jb-status', root);
+    var inputEl = $('#jb-input', root);
+    var outputEl = $('#jb-output', root);
+    var statsEl = $('#jb-stats', root);
+
+    var SAVE_KEY = 'tool:js-beautifier:state';
+
+    var SAMPLE = 'function sumEven(nums){let total=0;for(let i=0;i<nums.length;i++){if(nums[i]%2===0){total+=nums[i];}}return {count:nums.length,total};}const res=sumEven([1,2,3,4,6]);console.log("Result:",res);';
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'jb-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function beautifyJs(src, indentStr) {
+      var out = '';
+      var depth = 0;
+      var parenDepth = 0;
+      var i = 0;
+      var len = src.length;
+      var atLineStart = true;
+
+      function newline() {
+        out = out.replace(/[ \t]+$/, '');
+        out += '\n';
+        atLineStart = true;
+      }
+
+      function writeIndent() {
+        if (atLineStart) {
+          out += indentStr.repeat(depth);
+          atLineStart = false;
+        }
+      }
+
+      while (i < len) {
+        var ch = src[i];
+        var next = src[i + 1];
+
+        // Strings & template literals
+        if (ch === '"' || ch === "'" || ch === '`') {
+          writeIndent();
+          var q = ch;
+          out += ch;
+          i++;
+          while (i < len) {
+            var c = src[i];
+            out += c;
+            if (c === '\\' && i + 1 < len) {
+              out += src[i + 1];
+              i += 2;
+              continue;
+            }
+            i++;
+            if (c === q) break;
+          }
+          continue;
+        }
+
+        // Single-line comment
+        if (ch === '/' && next === '/') {
+          writeIndent();
+          var nl = src.indexOf('\n', i);
+          var lineComment = nl === -1 ? src.slice(i) : src.slice(i, nl);
+          out += lineComment.trim();
+          i = nl === -1 ? len : nl + 1;
+          newline();
+          continue;
+        }
+
+        // Block comment
+        if (ch === '/' && next === '*') {
+          writeIndent();
+          var end = src.indexOf('*/', i + 2);
+          var block = end === -1 ? src.slice(i) : src.slice(i, end + 2);
+          out += block;
+          i = end === -1 ? len : end + 2;
+          newline();
+          continue;
+        }
+
+        if (ch === '(') {
+          writeIndent();
+          parenDepth++;
+          out += '(';
+          i++;
+          continue;
+        }
+
+        if (ch === ')') {
+          writeIndent();
+          parenDepth = Math.max(0, parenDepth - 1);
+          out += ')';
+          i++;
+          continue;
+        }
+
+        if (ch === '{') {
+          if (!atLineStart && !out.endsWith(' ') && !out.endsWith('(')) out += ' ';
+          writeIndent();
+          out += '{';
+          depth++;
+          newline();
+          i++;
+          continue;
+        }
+
+        if (ch === '}') {
+          depth = Math.max(0, depth - 1);
+          if (!atLineStart) newline();
+          writeIndent();
+          out += '}';
+          // Keep `},`, `});`, `};`, or `} else` together
+          var rest = src.slice(i + 1).replace(/^[ \t]+/, '');
+          if (/^(else|catch|finally)\b/.test(rest)) {
+            out += ' ';
+          } else if (!/^[;,)\]]/.test(rest)) {
+            newline();
+          }
+          i++;
+          continue;
+        }
+
+        if (ch === ';') {
+          writeIndent();
+          out += ';';
+          if (parenDepth === 0) newline();
+          else out += ' ';
+          i++;
+          continue;
+        }
+
+        if (ch === ',') {
+          writeIndent();
+          out += ', ';
+          i++;
+          continue;
+        }
+
+        if (ch === '\n' || ch === '\r') {
+          i++;
+          continue;
+        }
+
+        if (ch === ' ' || ch === '\t') {
+          if (!atLineStart && !out.endsWith(' ') && !out.endsWith('(')) out += ' ';
+          i++;
+          continue;
+        }
+
+        writeIndent();
+        out += ch;
+        i++;
+      }
+
+      return out.replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      [
+        ['bi-list-ol', output.split('\n').length + ' lines'],
+        ['bi-file-earmark', 'In: ' + Taste.bytes(new Blob([input]).size)],
+        ['bi-file-earmark-check', 'Out: ' + Taste.bytes(new Blob([output]).size)]
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var indentStr = indentEl.value === 'tab' ? '\t' : ' '.repeat(parseInt(indentEl.value, 10) || 2);
+      var formatted = beautifyJs(raw, indentStr);
+      outputEl.value = formatted;
+      updateStats(raw, formatted);
+      showStatus('ok', 'Beautified JavaScript (' + formatted.split('\n').length + ' lines).');
+      Taste.store.set(SAVE_KEY, { input: raw, indent: indentEl.value });
+    }
+
+    var actions = {
+      format: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('beautified.js', outputEl.value, 'text/javascript')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(indentEl, 'change', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      indentEl.value = saved.indent || '2';
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
