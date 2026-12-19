@@ -1,0 +1,293 @@
+<!-- =========================================================================
+     Project Taste — tools/css-grid-generator.html
+     Interactive visual CSS Grid layout builder with CSS & HTML export.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-grid-3x3"></i></div>
+  <div class="tool-header-text">
+    <h1>CSS Grid Generator</h1>
+    <p>Visually configure CSS Grid tracks, gaps, alignment, and item spans with live code export.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cg-cols" style="margin:0 var(--sp-1) 0 0">Columns</label>
+    <input id="cg-cols" class="input-taste" type="number" min="1" max="12" value="3" style="width:74px">
+
+    <label class="field-label" for="cg-rows" style="margin:0 var(--sp-1) 0 var(--sp-2)">Rows</label>
+    <input id="cg-rows" class="input-taste" type="number" min="1" max="8" value="2" style="width:74px">
+
+    <label class="field-label" for="cg-col-gap" style="margin:0 var(--sp-1) 0 var(--sp-2)">Col Gap</label>
+    <input id="cg-col-gap" class="input-taste" type="number" min="0" max="64" value="12" style="width:74px">
+
+    <label class="field-label" for="cg-row-gap" style="margin:0 var(--sp-1) 0 var(--sp-2)">Row Gap</label>
+    <input id="cg-row-gap" class="input-taste" type="number" min="0" max="64" value="12" style="width:74px">
+  </div>
+
+  <div class="toolbar">
+    <label class="field-label" for="cg-track" style="margin:0 var(--sp-1) 0 0">Track</label>
+    <select id="cg-track" class="select-taste" style="width:auto">
+      <option value="1fr" selected>1fr (equal)</option>
+      <option value="minmax(120px, 1fr)">minmax(120px, 1fr)</option>
+      <option value="auto">auto</option>
+    </select>
+
+    <label class="field-label" for="cg-justify" style="margin:0 var(--sp-1) 0 var(--sp-2)">Justify Items</label>
+    <select id="cg-justify" class="select-taste" style="width:auto">
+      <option value="stretch" selected>stretch</option>
+      <option value="start">start</option>
+      <option value="center">center</option>
+      <option value="end">end</option>
+    </select>
+
+    <label class="field-label" for="cg-align" style="margin:0 var(--sp-1) 0 var(--sp-2)">Align Items</label>
+    <select id="cg-align" class="select-taste" style="width:auto">
+      <option value="stretch" selected>stretch</option>
+      <option value="start">start</option>
+      <option value="center">center</option>
+      <option value="end">end</option>
+    </select>
+
+    <label class="field-label" for="cg-preset" style="margin:0 var(--sp-1) 0 var(--sp-2)">Preset</label>
+    <select id="cg-preset" class="select-taste" style="width:auto">
+      <option value="">Choose preset…</option>
+      <option value="cards">3-Col Cards</option>
+      <option value="sidebar">Sidebar + Main</option>
+      <option value="bento">Bento Grid</option>
+      <option value="gallery">4×3 Gallery</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="field-label">
+      Live Preview <span class="field-hint">Click any cell to toggle column span (1 → 2)</span>
+    </label>
+    <div id="cg-preview" class="cg-preview"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copycss">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="copyhtml">
+      <i class="bi bi-code-slash"></i> Copy HTML
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Reset
+    </button>
+  </div>
+
+  <div class="tool-split" style="margin-top:var(--sp-3)">
+    <div class="field">
+      <label class="field-label">Generated CSS</label>
+      <pre id="cg-css" class="code-output"></pre>
+    </div>
+    <div class="field">
+      <label class="field-label">Generated HTML</label>
+      <pre id="cg-html" class="code-output"></pre>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cg-preview {
+    min-height: 220px;
+    padding: var(--sp-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: grid;
+  }
+  .cg-cell {
+    min-height: 64px;
+    padding: var(--sp-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--accent);
+    background: var(--accent-tint);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .cg-cell:hover {
+    background: var(--accent-tint-2);
+  }
+  .cg-cell.is-span {
+    background: var(--accent);
+    color: #fff;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['css-grid-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var colsEl = $('#cg-cols', root);
+    var rowsEl = $('#cg-rows', root);
+    var colGapEl = $('#cg-col-gap', root);
+    var rowGapEl = $('#cg-row-gap', root);
+    var trackEl = $('#cg-track', root);
+    var justifyEl = $('#cg-justify', root);
+    var alignEl = $('#cg-align', root);
+    var presetEl = $('#cg-preset', root);
+    var previewEl = $('#cg-preview', root);
+    var cssEl = $('#cg-css', root);
+    var htmlEl = $('#cg-html', root);
+
+    var SAVE_KEY = 'tool:css-grid-generator:state';
+    var spans = {}; // index -> colSpan (2)
+    var customTemplateCols = '';
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function render() {
+      var cols = clamp(parseInt(colsEl.value, 10) || 3, 1, 12);
+      var rows = clamp(parseInt(rowsEl.value, 10) || 2, 1, 8);
+      var colGap = clamp(parseInt(colGapEl.value, 10) || 0, 0, 64);
+      var rowGap = clamp(parseInt(rowGapEl.value, 10) || 0, 0, 64);
+      var track = trackEl.value;
+      var justify = justifyEl.value;
+      var align = alignEl.value;
+
+      var templateCols = customTemplateCols || ('repeat(' + cols + ', ' + track + ')');
+      var templateRows = 'repeat(' + rows + ', auto)';
+      var total = cols * rows;
+
+      previewEl.style.gridTemplateColumns = templateCols;
+      previewEl.style.gridTemplateRows = templateRows;
+      previewEl.style.columnGap = colGap + 'px';
+      previewEl.style.rowGap = rowGap + 'px';
+      previewEl.style.justifyItems = justify;
+      previewEl.style.alignItems = align;
+
+      previewEl.innerHTML = '';
+      var spanRules = [];
+      var htmlLines = ['\x3cdiv class="grid-container"\x3e'];
+
+      for (var i = 1; i <= total; i++) {
+        var sp = spans[i] && cols > 1 ? Math.min(spans[i], cols) : 1;
+        var cell = el('div', {
+          class: 'cg-cell' + (sp > 1 ? ' is-span' : ''),
+          text: sp > 1 ? ('Item ' + i + ' (span ' + sp + ')') : ('Item ' + i),
+          dataset: { idx: i }
+        });
+        if (sp > 1) {
+          cell.style.gridColumn = 'span ' + sp;
+          spanRules.push('.grid-item-' + i + ' {\n  grid-column: span ' + sp + ';\n}');
+          htmlLines.push('  \x3cdiv class="grid-item grid-item-' + i + '"\x3eItem ' + i + '\x3c/div\x3e');
+        } else {
+          htmlLines.push('  \x3cdiv class="grid-item"\x3eItem ' + i + '\x3c/div\x3e');
+        }
+        previewEl.appendChild(cell);
+      }
+      htmlLines.push('\x3c/div\x3e');
+
+      var gapLine = colGap === rowGap
+        ? '  gap: ' + colGap + 'px;'
+        : '  row-gap: ' + rowGap + 'px;\n  column-gap: ' + colGap + 'px;';
+
+      var cssLines = [
+        '.grid-container {',
+        '  display: grid;',
+        '  grid-template-columns: ' + templateCols + ';',
+        '  grid-template-rows: ' + templateRows + ';',
+        gapLine
+      ];
+      if (justify !== 'stretch') cssLines.push('  justify-items: ' + justify + ';');
+      if (align !== 'stretch') cssLines.push('  align-items: ' + align + ';');
+      cssLines.push('}');
+
+      if (spanRules.length) {
+        cssLines.push('', spanRules.join('\n\n'));
+      }
+
+      cssEl.textContent = cssLines.join('\n');
+      htmlEl.textContent = htmlLines.join('\n');
+
+      Taste.store.set(SAVE_KEY, {
+        cols: cols, rows: rows, colGap: colGap, rowGap: rowGap,
+        track: track, justify: justify, align: align, spans: spans,
+        customTemplateCols: customTemplateCols
+      });
+    }
+
+    Taste.on(previewEl, 'click', '.cg-cell', function (e, node) {
+      var idx = Number(node.dataset.idx);
+      if (spans[idx]) delete spans[idx];
+      else spans[idx] = 2;
+      render();
+    });
+
+    Taste.on(presetEl, 'change', function () {
+      var p = presetEl.value;
+      if (!p) return;
+      spans = {};
+      customTemplateCols = '';
+      if (p === 'cards') {
+        colsEl.value = 3; rowsEl.value = 2; colGapEl.value = 16; rowGapEl.value = 16; trackEl.value = '1fr';
+      } else if (p === 'sidebar') {
+        colsEl.value = 2; rowsEl.value = 1; colGapEl.value = 20; rowGapEl.value = 20;
+        customTemplateCols = '240px 1fr';
+      } else if (p === 'bento') {
+        colsEl.value = 3; rowsEl.value = 2; colGapEl.value = 14; rowGapEl.value = 14; trackEl.value = '1fr';
+        spans = { 1: 2, 4: 2 };
+      } else if (p === 'gallery') {
+        colsEl.value = 4; rowsEl.value = 3; colGapEl.value = 12; rowGapEl.value = 12; trackEl.value = '1fr';
+      }
+      render();
+    });
+
+    var actions = {
+      copycss: function () { Taste.copy(cssEl.textContent); },
+      copyhtml: function () { Taste.copy(htmlEl.textContent); },
+      reset: function () {
+        colsEl.value = 3; rowsEl.value = 2; colGapEl.value = 12; rowGapEl.value = 12;
+        trackEl.value = '1fr'; justifyEl.value = 'stretch'; alignEl.value = 'stretch';
+        presetEl.value = ''; spans = {}; customTemplateCols = '';
+        Taste.store.remove(SAVE_KEY);
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input, select', function (e) {
+      if (e.target === presetEl) return;
+      if (e.target === colsEl || e.target === trackEl) customTemplateCols = '';
+      render();
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      colsEl.value = saved.cols || 3;
+      rowsEl.value = saved.rows || 2;
+      colGapEl.value = saved.colGap != null ? saved.colGap : 12;
+      rowGapEl.value = saved.rowGap != null ? saved.rowGap : 12;
+      trackEl.value = saved.track || '1fr';
+      justifyEl.value = saved.justify || 'stretch';
+      alignEl.value = saved.align || 'stretch';
+      spans = saved.spans || {};
+      customTemplateCols = saved.customTemplateCols || '';
+    }
+
+    render();
+  };
+</script>
