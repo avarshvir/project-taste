@@ -1,0 +1,101 @@
+<!-- =========================================================================
+     Project Taste — tools/http-status-lookup.html
+     Fast HTTP status code explainer & searchable directory.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-signpost-split"></i></div>
+  <div class="tool-header-text">
+    <h1>HTTP Status Lookup</h1>
+    <p>Look up any HTTP status code (1xx–5xx) by number or keyword.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="hsl-search" class="input-taste" type="search" placeholder="Type code (e.g. 429, 502) or keyword…" style="max-width:340px">
+    <select id="hsl-group" class="select-taste" style="width:auto">
+      <option value="">All Classes</option>
+      <option value="1">1xx Informational</option>
+      <option value="2">2xx Success</option>
+      <option value="3">3xx Redirection</option>
+      <option value="4">4xx Client Error</option>
+      <option value="5">5xx Server Error</option>
+    </select>
+  </div>
+  <div id="hsl-list" class="hsl-grid"></div>
+</div>
+
+<style>
+  .hsl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--sp-2); }
+  .hsl-card { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); display: grid; gap: 4px; }
+  .hsl-code { font-family: var(--font-mono); font-weight: var(--fw-bold); font-size: var(--fs-md); color: var(--accent); }
+  .hsl-desc { font-size: var(--fs-sm); color: var(--text-muted); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['http-status-lookup'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#hsl-search', root);
+    var groupEl = $('#hsl-group', root);
+    var listEl = $('#hsl-list', root);
+
+    var CODES = [
+      [100, 'Continue', 'Initial request headers received; client may send body.'],
+      [101, 'Switching Protocols', 'Server is upgrading protocol (e.g., to WebSocket).'],
+      [200, 'OK', 'Request succeeded.'],
+      [201, 'Created', 'New resource created as a result of the request.'],
+      [202, 'Accepted', 'Request accepted for asynchronous processing.'],
+      [204, 'No Content', 'Succeeded with no response body to return.'],
+      [206, 'Partial Content', 'Serving a requested byte range of a resource.'],
+      [301, 'Moved Permanently', 'Resource permanently moved to a new URL.'],
+      [302, 'Found', 'Temporary redirect to another URL.'],
+      [304, 'Not Modified', 'Cached version is still valid; no body returned.'],
+      [307, 'Temporary Redirect', 'Temporary redirect preserving HTTP method.'],
+      [308, 'Permanent Redirect', 'Permanent redirect preserving HTTP method.'],
+      [400, 'Bad Request', 'Malformed syntax or invalid request parameters.'],
+      [401, 'Unauthorized', 'Authentication required or credentials invalid.'],
+      [403, 'Forbidden', 'Authenticated, but lacking permission for this resource.'],
+      [404, 'Not Found', 'Requested resource does not exist.'],
+      [405, 'Method Not Allowed', 'HTTP method is not supported on this endpoint.'],
+      [408, 'Request Timeout', 'Server timed out waiting for the request.'],
+      [409, 'Conflict', 'Request conflicts with current resource state.'],
+      [410, 'Gone', 'Resource permanently removed and will not return.'],
+      [413, 'Content Too Large', 'Request payload exceeds server limit.'],
+      [415, 'Unsupported Media Type', 'Request Content-Type is not supported.'],
+      [418, "I'm a teapot", 'RFC 2324 April Fools status code.'],
+      [422, 'Unprocessable Content', 'Syntactically valid, but failed semantic validation.'],
+      [429, 'Too Many Requests', 'Rate limit exceeded; retry after backoff.'],
+      [500, 'Internal Server Error', 'Unexpected server-side error.'],
+      [502, 'Bad Gateway', 'Invalid response received from upstream server.'],
+      [503, 'Service Unavailable', 'Server overloaded or down for maintenance.'],
+      [504, 'Gateway Timeout', 'Upstream server failed to respond in time.']
+    ];
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      var g = groupEl.value;
+      listEl.innerHTML = '';
+      CODES.forEach(function (c) {
+        var codeStr = String(c[0]);
+        if (g && codeStr[0] !== g) return;
+        if (q && codeStr.indexOf(q) === -1 && c[1].toLowerCase().indexOf(q) === -1 && c[2].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'hsl-card',
+          onclick: function () { Taste.copy(c[0] + ' ' + c[1]); }
+        }, [
+          el('span', { class: 'hsl-code', text: c[0] + ' ' + c[1] }),
+          el('span', { class: 'hsl-desc', text: c[2] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    Taste.on(groupEl, 'change', render);
+    render();
+  };
+</script>

@@ -1,0 +1,79 @@
+<!-- =========================================================================
+     Project Taste — tools/mime-finder.html
+     Instant MIME type lookup by file extension or media type.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-filetype-doc"></i></div>
+  <div class="tool-header-text">
+    <h1>MIME Finder</h1>
+    <p>Look up standard MIME types by file extension or search by media type.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="mf-search" class="input-taste" type="search" placeholder="Search extension (.json, .webp, .pdf) or MIME…" style="max-width:360px">
+  </div>
+  <div id="mf-list" class="mf-grid"></div>
+</div>
+
+<style>
+  .mf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-2); }
+  .mf-item {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle);
+    cursor: pointer;
+  }
+  .mf-item:hover { border-color: var(--accent); }
+  .mf-ext { font-family: var(--font-mono); font-weight: var(--fw-bold); color: var(--accent); }
+  .mf-mime { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['mime-finder'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#mf-search', root);
+    var listEl = $('#mf-list', root);
+
+    var MIMES = [
+      ['.html', 'text/html'], ['.css', 'text/css'], ['.js', 'text/javascript'], ['.mjs', 'text/javascript'],
+      ['.json', 'application/json'], ['.xml', 'application/xml'], ['.yaml', 'application/yaml'],
+      ['.toml', 'application/toml'], ['.csv', 'text/csv'], ['.txt', 'text/plain'], ['.md', 'text/markdown'],
+      ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'],
+      ['.webp', 'image/webp'], ['.avif', 'image/avif'], ['.svg', 'image/svg+xml'], ['.ico', 'image/x-icon'],
+      ['.pdf', 'application/pdf'], ['.zip', 'application/zip'], ['.gz', 'application/gzip'], ['.tar', 'application/x-tar'],
+      ['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.ogg', 'audio/ogg'],
+      ['.mp4', 'video/mp4'], ['.webm', 'video/webm'], ['.mov', 'video/quicktime'],
+      ['.woff', 'font/woff'], ['.woff2', 'font/woff2'], ['.ttf', 'font/ttf'], ['.otf', 'font/otf'],
+      ['.wasm', 'application/wasm'], ['.bin', 'application/octet-stream'],
+      ['.doc', 'application/msword'], ['.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      ['.xls', 'application/vnd.ms-excel'], ['.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+      ['.ppt', 'application/vnd.ms-powerpoint'], ['.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
+    ];
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      listEl.innerHTML = '';
+      MIMES.forEach(function (m) {
+        if (q && m[0].indexOf(q) === -1 && m[1].indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'mf-item',
+          title: 'Click to copy ' + m[1],
+          onclick: function () { Taste.copy(m[1]); }
+        }, [
+          el('span', { class: 'mf-ext', text: m[0] }),
+          el('span', { class: 'mf-mime', text: m[1] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    render();
+  };
+</script>

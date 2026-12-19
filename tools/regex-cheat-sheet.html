@@ -1,0 +1,93 @@
+<!-- =========================================================================
+     Project Taste — tools/regex-cheat-sheet.html
+     Searchable quick reference for regular expression tokens.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-card-list"></i></div>
+  <div class="tool-header-text">
+    <h1>Regex Cheat Sheet</h1>
+    <p>Quick-reference table of regex tokens, quantifiers, anchors, and groups—click any token to copy.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="rcs-search" class="input-taste" type="search" placeholder="Filter tokens or descriptions…" style="max-width:340px">
+  </div>
+  <div id="rcs-list" class="rcs-grid"></div>
+</div>
+
+<style>
+  .rcs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-2); }
+  .rcs-item {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle);
+    cursor: pointer;
+  }
+  .rcs-item:hover { border-color: var(--accent); }
+  .rcs-tok { font-family: var(--font-mono); font-weight: var(--fw-bold); color: var(--accent); }
+  .rcs-desc { font-size: var(--fs-sm); color: var(--text-muted); text-align: right; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['regex-cheat-sheet'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#rcs-search', root);
+    var listEl = $('#rcs-list', root);
+
+    var ITEMS = [
+      ['.', 'Any character except newline'],
+      ['\\d', 'Any digit (0-9)'],
+      ['\\D', 'Any non-digit'],
+      ['\\w', 'Word char (A-Z, a-z, 0-9, _)'],
+      ['\\W', 'Any non-word char'],
+      ['\\s', 'Any whitespace (space, tab, newline)'],
+      ['\\S', 'Any non-whitespace'],
+      ['^', 'Start of string (or line with /m)'],
+      ['$', 'End of string (or line with /m)'],
+      ['\\b', 'Word boundary'],
+      ['*', '0 or more times'],
+      ['+', '1 or more times'],
+      ['?', '0 or 1 time (optional)'],
+      ['{n}', 'Exactly n times'],
+      ['{n,m}', 'Between n and m times'],
+      ['*?', 'Lazy (non-greedy) 0 or more'],
+      ['[abc]', 'Character set (a, b, or c)'],
+      ['[^abc]', 'Negated set (not a, b, or c)'],
+      ['(abc)', 'Capturing group'],
+      ['(?:abc)', 'Non-capturing group'],
+      ['(?<name>abc)', 'Named capturing group'],
+      ['a|b', 'Alternation (a or b)'],
+      ['(?=abc)', 'Positive lookahead'],
+      ['(?!abc)', 'Negative lookahead'],
+      ['(?<=abc)', 'Positive lookbehind'],
+      ['(?<!abc)', 'Negative lookbehind'],
+      ['g / i / m / s', 'Global, Ignore-case, Multiline, DotAll']
+    ];
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      listEl.innerHTML = '';
+      ITEMS.forEach(function (it) {
+        if (q && it[0].toLowerCase().indexOf(q) === -1 && it[1].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'rcs-item',
+          title: 'Click to copy ' + it[0],
+          onclick: function () { Taste.copy(it[0]); }
+        }, [
+          el('code', { class: 'rcs-tok', text: it[0] }),
+          el('span', { class: 'rcs-desc', text: it[1] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    render();
+  };
+</script>

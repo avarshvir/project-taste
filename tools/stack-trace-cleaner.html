@@ -1,0 +1,84 @@
+<!-- =========================================================================
+     Project Taste — tools/stack-trace-cleaner.html
+     Strip node_modules & internal runtime noise from stack traces.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-bug"></i></div>
+  <div class="tool-header-text">
+    <h1>Stack Trace Cleaner</h1>
+    <p>Filter out node_modules, webpack, and internal runtime frames to spotlight your app code.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="check-inline"><input type="checkbox" id="st-nm" checked> Hide node_modules</label>
+    <label class="check-inline"><input type="checkbox" id="st-int" checked> Hide node:internal / native</label>
+    <label class="check-inline"><input type="checkbox" id="st-trim" checked> Shorten absolute paths</label>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="st-in">Raw Stack Trace</label>
+      <textarea id="st-in" class="textarea-taste" rows="12" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="st-out">Cleaned Stack Trace</label>
+      <textarea id="st-out" class="textarea-taste" rows="12" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Clean</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['stack-trace-cleaner'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var nmEl = $('#st-nm', root);
+    var intEl = $('#st-int', root);
+    var trimEl = $('#st-trim', root);
+    var inEl = $('#st-in', root);
+    var outEl = $('#st-out', root);
+
+    var SAMPLE = [
+      'TypeError: Cannot read properties of undefined (reading "id")',
+      '    at loadTool (/Users/dev/project-taste/assets/js/router.js:196:18)',
+      '    at Layer.handle (/Users/dev/project-taste/node_modules/express/lib/router/layer.js:95:5)',
+      '    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)',
+      '    at async route (/Users/dev/project-taste/assets/js/router.js:251:12)'
+    ].join('\n');
+
+    function run() {
+      var lines = inEl.value.split(/\r?\n/).filter(function (l) {
+        if (nmEl.checked && /node_modules|site-packages/i.test(l)) return false;
+        if (intEl.checked && /node:internal|<anonymous>|native code/i.test(l)) return false;
+        return true;
+      });
+      if (trimEl.checked) {
+        lines = lines.map(function (l) {
+          return l.replace(/(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/g, '~');
+        });
+      }
+      outEl.value = lines.join('\n').trim();
+    }
+
+    Taste.on(root, 'input', 'textarea', run);
+    Taste.on(root, 'change', 'input[type="checkbox"]', run);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

@@ -1,0 +1,98 @@
+<!-- =========================================================================
+     Project Taste — tools/http-status-codes.html
+     Searchable HTTP Status Codes reference with click-to-copy commands.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-signpost"></i></div>
+  <div class="tool-header-text">
+    <h1>HTTP Status Codes</h1>
+    <p>Complete quick-reference guide to standard HTTP response status codes.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cs-search" class="input-taste" type="search" placeholder="Filter commands or descriptions…" style="max-width:340px">
+    <select id="cs-cat" class="select-taste" style="width:auto"><option value="">All Sections</option></select>
+  </div>
+  <div id="cs-list" class="cs-grid"></div>
+</div>
+
+<style>
+  .cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--sp-2); }
+  .cs-card {
+    padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--bg-subtle); display: grid; gap: 6px; cursor: pointer;
+  }
+  .cs-card:hover { border-color: var(--accent); }
+  .cs-cmd { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--accent); overflow-wrap: anywhere; }
+  .cs-desc { font-size: var(--fs-xs); color: var(--text-muted); }
+  .cs-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['http-status-codes'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#cs-search', root);
+    var catEl = $('#cs-cat', root);
+    var listEl = $('#cs-list', root);
+
+    var ITEMS = [
+      ['1xx Info', '100 Continue', 'Client should continue sending request body'],
+      ['1xx Info', '101 Switching Protocols', 'Upgrading connection (e.g. WebSockets)'],
+      ['2xx Success', '200 OK', 'Standard successful HTTP response'],
+      ['2xx Success', '201 Created', 'New resource created successfully'],
+      ['2xx Success', '202 Accepted', 'Accepted for background processing'],
+      ['2xx Success', '204 No Content', 'Success with empty response body'],
+      ['3xx Redirect', '301 Moved Permanently', 'Permanent URL relocation'],
+      ['3xx Redirect', '302 Found', 'Temporary redirect'],
+      ['3xx Redirect', '304 Not Modified', 'Use cached client copy'],
+      ['3xx Redirect', '307 Temporary Redirect', 'Temporary redirect keeping HTTP method'],
+      ['3xx Redirect', '308 Permanent Redirect', 'Permanent redirect keeping HTTP method'],
+      ['4xx Client', '400 Bad Request', 'Malformed request syntax or params'],
+      ['4xx Client', '401 Unauthorized', 'Authentication required or failed'],
+      ['4xx Client', '403 Forbidden', 'Authenticated but lacks permission'],
+      ['4xx Client', '404 Not Found', 'Resource does not exist'],
+      ['4xx Client', '405 Method Not Allowed', 'HTTP verb not permitted on endpoint'],
+      ['4xx Client', '409 Conflict', 'State conflict (e.g. duplicate record)'],
+      ['4xx Client', '422 Unprocessable Content', 'Validation error in request payload'],
+      ['4xx Client', '429 Too Many Requests', 'Rate limit exceeded'],
+      ['5xx Server', '500 Internal Server Error', 'Unhandled server failure'],
+      ['5xx Server', '502 Bad Gateway', 'Invalid upstream response'],
+      ['5xx Server', '503 Service Unavailable', 'Temporarily overloaded or down'],
+      ['5xx Server', '504 Gateway Timeout', 'Upstream timed out']
+    ];
+
+    var cats = [];
+    ITEMS.forEach(function (it) { if (cats.indexOf(it[0]) === -1) cats.push(it[0]); });
+    cats.forEach(function (c) { catEl.appendChild(el('option', { value: c, text: c })); });
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      var cat = catEl.value;
+      listEl.innerHTML = '';
+      ITEMS.forEach(function (it) {
+        if (cat && it[0] !== cat) return;
+        if (q && it[1].toLowerCase().indexOf(q) === -1 && it[2].toLowerCase().indexOf(q) === -1 && it[0].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'cs-card',
+          title: 'Click to copy',
+          onclick: function () { Taste.copy(it[1]); }
+        }, [
+          el('span', { class: 'cs-tag', text: it[0] }),
+          el('code', { class: 'cs-cmd', text: it[1] }),
+          el('span', { class: 'cs-desc', text: it[2] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    Taste.on(catEl, 'change', render);
+    render();
+  };
+</script>

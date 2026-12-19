@@ -1,0 +1,117 @@
+<!-- =========================================================================
+     Project Taste — tools/mermaid-live-preview.html
+     Live Mermaid diagram editor & SVG exporter.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-diagram-2"></i></div>
+  <div class="tool-header-text">
+    <h1>Mermaid Live Preview</h1>
+    <p>Author flowcharts, sequence diagrams, and ERDs with live rendering and SVG export.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="mm-preset" style="margin:0 var(--sp-1) 0 0">Template</label>
+    <select id="mm-preset" class="select-taste" style="width:auto">
+      <option value="flow" selected>Flowchart</option>
+      <option value="seq">Sequence Diagram</option>
+      <option value="er">ER Diagram</option>
+      <option value="pie">Pie Chart</option>
+    </select>
+    <button class="btn-taste btn-taste-primary" data-act="render"><i class="bi bi-play-fill"></i> Render</button>
+    <button class="btn-taste btn-taste-success" data-act="download"><i class="bi bi-download"></i> Download SVG</button>
+    <button class="btn-taste btn-taste-ghost" data-act="copy"><i class="bi bi-clipboard"></i> Copy Code</button>
+  </div>
+
+  <div id="mm-status" class="mm-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="mm-input">Mermaid Syntax</label>
+      <textarea id="mm-input" class="textarea-taste" rows="14" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Rendered Diagram</label>
+      <div id="mm-preview" class="mm-preview">Loading Mermaid…</div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .mm-status {
+    padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md); font-size: var(--fs-sm);
+    background: rgba(220, 38, 38, 0.12); color: var(--danger);
+  }
+  .mm-preview {
+    min-height: 320px; padding: var(--sp-4);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface); display: grid; place-items: center; overflow: auto;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['mermaid-live-preview'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var presetEl = $('#mm-preset', root);
+    var statusEl = $('#mm-status', root);
+    var inputEl = $('#mm-input', root);
+    var previewEl = $('#mm-preview', root);
+    var lastSvg = '';
+
+    var PRESETS = {
+      flow: 'flowchart TD\n  A[User Request] --> B{Cached?}\n  B -- Yes --> C[Return Fast]\n  B -- No --> D[Compute Locally]\n  D --> C',
+      seq:  'sequenceDiagram\n  Browser->>Router: Hash Change\n  Router->>Tool: Fetch Fragment\n  Tool-->>Browser: Mount UI',
+      er:   'erDiagram\n  USER ||--o{ PROJECT : owns\n  PROJECT ||--|{ TOOL : contains',
+      pie:  'pie title Tool Categories\n  "Web & CSS" : 12\n  "DevOps" : 19\n  "Networking" : 12\n  "Colors" : 8'
+    };
+
+    function ensureMermaid() {
+      if (window.mermaid) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+        s.onload = function () {
+          var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+          window.mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
+          resolve();
+        };
+        s.onerror = function () { reject(new Error('Could not load Mermaid CDN. Check internet connection.')); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function render() {
+      var code = inputEl.value.trim();
+      if (!code) { previewEl.textContent = 'Enter Mermaid diagram syntax.'; return; }
+      try {
+        await ensureMermaid();
+        var id = 'mm_' + Taste.uid(6);
+        var res = await window.mermaid.render(id, code);
+        lastSvg = res.svg;
+        previewEl.innerHTML = res.svg;
+        statusEl.hidden = true;
+      } catch (err) {
+        statusEl.hidden = false;
+        statusEl.textContent = 'Mermaid Error: ' + (err.message || err);
+      }
+    }
+
+    Taste.on(presetEl, 'change', function () { inputEl.value = PRESETS[presetEl.value] || PRESETS.flow; render(); });
+    Taste.on(inputEl, 'input', Taste.debounce(render, 400));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'render') render();
+      else if (btn.dataset.act === 'copy') Taste.copy(inputEl.value);
+      else if (btn.dataset.act === 'download') lastSvg ? Taste.download('diagram.svg', lastSvg, 'image/svg+xml') : Taste.toast('Render a diagram first', 'info');
+    });
+
+    inputEl.value = PRESETS.flow;
+    render();
+  };
+</script>

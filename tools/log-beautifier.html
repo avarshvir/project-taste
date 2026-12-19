@@ -1,0 +1,99 @@
+<!-- =========================================================================
+     Project Taste — tools/log-beautifier.html
+     Colorize, filter by severity level, and pretty-print JSON/text logs.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-journal-code"></i></div>
+  <div class="tool-header-text">
+    <h1>Log Beautifier</h1>
+    <p>Colorize raw server or JSON logs and filter lines by level or keyword.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <select id="lg-level" class="select-taste" style="width:auto">
+      <option value="ALL" selected>All Levels</option>
+      <option value="ERROR">ERROR</option>
+      <option value="WARN">WARN</option>
+      <option value="INFO">INFO</option>
+      <option value="DEBUG">DEBUG</option>
+    </select>
+    <input id="lg-filter" class="input-taste" type="search" placeholder="Filter keyword…" style="max-width:240px">
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="lg-in">Raw Logs <span class="field-hint">Drop a .log file</span></label>
+    <textarea id="lg-in" class="textarea-taste" rows="7" spellcheck="false"></textarea>
+  </div>
+
+  <div id="lg-out" class="lg-out"></div>
+</div>
+
+<style>
+  .lg-out { display: grid; gap: 4px; font-family: var(--font-mono); font-size: var(--fs-xs); max-height: 360px; overflow-y: auto; }
+  .lg-line { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-subtle); white-space: pre-wrap; word-break: break-word; }
+  .lg-ERROR { border-left: 4px solid #dc2626; background: rgba(220, 38, 38, 0.08); }
+  .lg-WARN  { border-left: 4px solid #d97706; background: rgba(217, 119, 6, 0.08); }
+  .lg-INFO  { border-left: 4px solid #0284c7; }
+  .lg-DEBUG { border-left: 4px solid #64748b; opacity: 0.85; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['log-beautifier'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var levelEl = $('#lg-level', root);
+    var filterEl = $('#lg-filter', root);
+    var inEl = $('#lg-in', root);
+    var outEl = $('#lg-out', root);
+
+    var SAMPLE = [
+      '2026-12-19T09:10:01Z INFO  Server listening on :8000',
+      '2026-12-19T09:10:05Z DEBUG Cache miss for key=tools_registry',
+      '2026-12-19T09:10:12Z WARN  Rate limit approaching for 10.0.0.8',
+      '{"ts":"2026-12-19T09:10:15Z","level":"ERROR","msg":"DB connection timeout","retry":3}'
+    ].join('\n');
+
+    function detectLevel(line) {
+      if (/\b(ERROR|FATAL|CRIT)\b/i.test(line)) return 'ERROR';
+      if (/\b(WARN|WARNING)\b/i.test(line)) return 'WARN';
+      if (/\bDEBUG|TRACE\b/i.test(line)) return 'DEBUG';
+      return 'INFO';
+    }
+
+    function render() {
+      var lvl = levelEl.value;
+      var q = filterEl.value.trim().toLowerCase();
+      outEl.innerHTML = '';
+
+      inEl.value.split(/\r?\n/).forEach(function (line) {
+        if (!line.trim()) return;
+        var l = detectLevel(line);
+        if (lvl !== 'ALL' && l !== lvl) return;
+        if (q && line.toLowerCase().indexOf(q) === -1) return;
+        var text = line;
+        if (line.trim().charAt(0) === '{') {
+          try { text = JSON.stringify(JSON.parse(line), null, 2); } catch (e) {}
+        }
+        outEl.appendChild(el('div', { class: 'lg-line lg-' + l, text: text }));
+      });
+    }
+
+    Taste.on(root, 'input', 'textarea, input, select', Taste.debounce(render, 120));
+    Taste.dropzone(inEl, function (t) { inEl.value = t; render(); });
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; render(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; render(); }
+    });
+    inEl.value = SAMPLE;
+    render();
+  };
+</script>

@@ -1,0 +1,136 @@
+<!-- =========================================================================
+     Project Taste — tools/svg-sprite-generator.html
+     Combine multiple SVG icons into a single <symbol> sprite sheet.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-collection"></i></div>
+  <div class="tool-header-text">
+    <h1>SVG Sprite Generator</h1>
+    <p>Upload multiple SVG files to bundle them into one reusable &lt;symbol&gt; sprite sheet.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <label class="dropzone" for="spr-files" id="spr-drop">
+    <i class="bi bi-collection"></i>
+    <span class="dropzone-title">Drop multiple .svg files or click to select</span>
+    <span class="dropzone-sub">Each filename becomes its &lt;symbol id="icon-name"&gt;</span>
+    <input id="spr-files" type="file" accept=".svg,image/svg+xml" multiple hidden>
+  </label>
+
+  <div class="toolbar">
+    <label class="field-label" for="spr-prefix" style="margin:0 var(--sp-1) 0 0">ID Prefix</label>
+    <input id="spr-prefix" class="input-taste" type="text" value="icon-" style="width:120px;font-family:var(--font-mono)">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Sprite</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download sprite.svg</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Load Sample Icons</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div id="spr-list" class="spr-list"></div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label" for="spr-output">Generated SVG Sprite</label>
+    <textarea id="spr-output" class="textarea-taste" rows="11" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+
+<style>
+  .spr-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin: var(--sp-3) 0;
+  }
+  .spr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['svg-sprite-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var filesEl = $('#spr-files', root);
+    var dropEl = $('#spr-drop', root);
+    var prefixEl = $('#spr-prefix', root);
+    var listEl = $('#spr-list', root);
+    var outputEl = $('#spr-output', root);
+
+    var items = []; // [{ name, viewBox, body }]
+
+    function parseSvg(name, raw) {
+      var doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
+      var svg = doc.querySelector('svg');
+      if (!svg) return null;
+      var vb = svg.getAttribute('viewBox') || '0 0 24 24';
+      return { name: Taste.slugify(name.replace(/\.svg$/i, '')) || 'icon', viewBox: vb, body: svg.innerHTML.trim() };
+    }
+
+    function render() {
+      var pref = prefixEl.value || '';
+      listEl.innerHTML = '';
+      if (!items.length) { outputEl.value = ''; return; }
+
+      var symbols = [];
+      items.forEach(function (it) {
+        var id = pref + it.name;
+        symbols.push('  \x3csymbol id="' + id + '" viewBox="' + it.viewBox + '"\x3e\n    ' + it.body + '\n  \x3c/symbol\x3e');
+        listEl.appendChild(el('button', {
+          class: 'spr-chip',
+          type: 'button',
+          title: 'Click to copy <use> tag',
+          onclick: function () { Taste.copy('\x3csvg\x3e\x3cuse href="#' + id + '"\x3e\x3c/use\x3e\x3c/svg\x3e'); }
+        }, [el('i', { class: 'bi bi-code-square' }), '#' + id]));
+      });
+
+      outputEl.value = '\x3csvg xmlns="http://www.w3.org/2000/svg" style="display:none"\x3e\n' + symbols.join('\n') + '\n\x3c/svg\x3e';
+    }
+
+    function addFiles(fileList) {
+      Array.from(fileList || []).forEach(function (f) {
+        var r = new FileReader();
+        r.onload = function () {
+          var parsed = parseSvg(f.name, String(r.result));
+          if (parsed) { items.push(parsed); render(); }
+        };
+        r.readAsText(f);
+      });
+    }
+
+    Taste.on(filesEl, 'change', function () { addFiles(filesEl.files); });
+    ['dragenter', 'dragover'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.add('is-dragover'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.remove('is-dragover'); }); });
+    dropEl.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+    Taste.on(prefixEl, 'input', render);
+
+    var actions = {
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () { outputEl.value ? Taste.download('sprite.svg', outputEl.value, 'image/svg+xml') : Taste.toast('Nothing to download', 'info'); },
+      sample: function () {
+        items = [
+          { name: 'check', viewBox: '0 0 24 24', body: '\x3cpath d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2"/\x3e' },
+          { name: 'plus', viewBox: '0 0 24 24', body: '\x3cpath d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2"/\x3e' },
+          { name: 'star', viewBox: '0 0 24 24', body: '\x3cpolygon points="12,2 15,9 22,9 16,14 18,21 12,17 6,21 8,14 2,9 9,9" fill="currentColor"/\x3e' }
+        ];
+        render();
+      },
+      clear: function () { items = []; filesEl.value = ''; render(); }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+  };
+</script>

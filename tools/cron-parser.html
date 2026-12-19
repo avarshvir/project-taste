@@ -1,0 +1,110 @@
+<!-- =========================================================================
+     Project Taste — tools/cron-parser.html
+     Explain 5-field cron expressions in plain English & preview next runs.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-calendar-check"></i></div>
+  <div class="tool-header-text">
+    <h1>Cron Parser</h1>
+    <p>Decode any 5-field cron schedule into human-readable descriptions and upcoming timestamps.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cp2-input" class="input-taste" type="text" value="*/15 9-17 * * 1-5"
+      placeholder="e.g. */15 9-17 * * 1-5" style="font-family:var(--font-mono);flex:1">
+    <button class="btn-taste btn-taste-primary" data-act="parse"><i class="bi bi-search"></i> Parse</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+
+  <div id="cp2-summary" class="code-output" style="margin-bottom:var(--sp-3)"></div>
+  <div class="field">
+    <label class="field-label">Next 8 Occurrences</label>
+    <pre id="cp2-runs" class="code-output"></pre>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['cron-parser'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inputEl = $('#cp2-input', root);
+    var summaryEl = $('#cp2-summary', root);
+    var runsEl = $('#cp2-runs', root);
+
+    var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function explainField(val, label, map) {
+      if (val === '*') return 'Every ' + label;
+      if (val.indexOf('*/') === 0) return 'Every ' + val.slice(2) + ' ' + label + '(s)';
+      if (map) {
+        return val.replace(/\b(\d+)\b/g, function (_, n) { return map[Number(n)] || n; });
+      }
+      return val;
+    }
+
+    function matchPart(expr, val, min) {
+      return expr.split(',').some(function (seg) {
+        var sp = seg.split('/');
+        var base = sp[0], step = sp[1] ? parseInt(sp[1], 10) : 1;
+        if (isNaN(step) || step <= 0) return false;
+        if (base === '*') return (val - min) % step === 0;
+        if (base.indexOf('-') !== -1) {
+          var r = base.split('-').map(Number);
+          return val >= r[0] && val <= r[1] && (val - r[0]) % step === 0;
+        }
+        return Number(base) === val;
+      });
+    }
+
+    function parse() {
+      var parts = inputEl.value.trim().split(/\s+/);
+      if (parts.length !== 5) {
+        summaryEl.textContent = 'Expected exactly 5 space-separated fields: minute hour day-of-month month day-of-week.';
+        runsEl.textContent = '';
+        return;
+      }
+
+      summaryEl.textContent = [
+        'Minute (0-59):       ' + explainField(parts[0], 'minute'),
+        'Hour (0-23):         ' + explainField(parts[1], 'hour'),
+        'Day of Month (1-31): ' + explainField(parts[2], 'day'),
+        'Month (1-12):        ' + explainField(parts[3], 'month', MONTHS),
+        'Day of Week (0-6):   ' + explainField(parts[4], 'weekday', DAYS)
+      ].join('\n');
+
+      var out = [];
+      var d = new Date();
+      d.setSeconds(0, 0);
+      d.setMinutes(d.getMinutes() + 1);
+      var guard = 0;
+      while (out.length < 8 && guard < 120000) {
+        guard++;
+        if (
+          matchPart(parts[3], d.getMonth() + 1, 1) &&
+          matchPart(parts[2], d.getDate(), 1) &&
+          matchPart(parts[4], d.getDay(), 0) &&
+          matchPart(parts[1], d.getHours(), 0) &&
+          matchPart(parts[0], d.getMinutes(), 0)
+        ) {
+          out.push((out.length + 1) + '. ' + d.toLocaleString());
+        }
+        d.setMinutes(d.getMinutes() + 1);
+      }
+      runsEl.textContent = out.length ? out.join('\n') : 'No matching runs found.';
+    }
+
+    Taste.on(inputEl, 'input', Taste.debounce(parse, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') inputEl.value = '0 9 * * 1-5';
+      parse();
+    });
+    parse();
+  };
+</script>

@@ -1,0 +1,137 @@
+<!-- =========================================================================
+     Project Taste — tools/unix-timestamp.html
+     Bidirectional Unix epoch timestamp <-> human date converter.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-clock"></i></div>
+  <div class="tool-header-text">
+    <h1>Unix Timestamp</h1>
+    <p>Convert Unix epoch timestamps (seconds or milliseconds) to human dates and back.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="ut-live">
+    <div>
+      <span class="ut-lbl">Current Unix Time</span>
+      <strong id="ut-now" class="ut-clock">—</strong>
+    </div>
+    <button class="btn-taste btn-taste-secondary" data-act="copynow"><i class="bi bi-clipboard"></i> Copy Now</button>
+  </div>
+
+  <div class="tool-split" style="margin-top:var(--sp-4)">
+    <div class="field">
+      <label class="field-label" for="ut-ts">Timestamp → Date</label>
+      <div class="toolbar" style="margin-bottom:var(--sp-2)">
+        <input id="ut-ts" class="input-taste" type="text" placeholder="e.g. 1700000000" style="font-family:var(--font-mono);flex:1">
+        <button class="btn-taste btn-taste-primary" data-act="usenow">Now</button>
+      </div>
+      <div id="ut-ts-out" class="code-output">Enter a Unix timestamp…</div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="ut-date">Date → Timestamp</label>
+      <div class="toolbar" style="margin-bottom:var(--sp-2)">
+        <input id="ut-date" class="input-taste" type="datetime-local" style="flex:1">
+        <button class="btn-taste btn-taste-success" data-act="copyts"><i class="bi bi-clipboard"></i></button>
+      </div>
+      <div id="ut-date-out" class="code-output">Pick a date &amp; time…</div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ut-live {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+  .ut-lbl { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+  .ut-clock { font-family: var(--font-mono); font-size: var(--fs-xl); color: var(--accent); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['unix-timestamp'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var nowEl = $('#ut-now', root);
+    var tsEl = $('#ut-ts', root);
+    var tsOutEl = $('#ut-ts-out', root);
+    var dateEl = $('#ut-date', root);
+    var dateOutEl = $('#ut-date-out', root);
+    var lastConvertedSec = '';
+
+    function relative(ms) {
+      var diff = Math.round((ms - Date.now()) / 1000);
+      var abs = Math.abs(diff);
+      var unit = 'seconds', val = abs;
+      if (abs >= 86400) { val = Math.round(abs / 86400); unit = 'days'; }
+      else if (abs >= 3600) { val = Math.round(abs / 3600); unit = 'hours'; }
+      else if (abs >= 60) { val = Math.round(abs / 60); unit = 'minutes'; }
+      return diff === 0 ? 'just now' : (diff > 0 ? 'in ' + val + ' ' + unit : val + ' ' + unit + ' ago');
+    }
+
+    function convertTs() {
+      var raw = tsEl.value.trim();
+      if (!raw || !/^-?\d+$/.test(raw)) { tsOutEl.textContent = 'Enter a valid integer timestamp.'; return; }
+      var num = Number(raw);
+      var isMs = Math.abs(num) >= 1e12;
+      var ms = isMs ? num : num * 1000;
+      var d = new Date(ms);
+      if (isNaN(d.getTime())) { tsOutEl.textContent = 'Invalid timestamp.'; return; }
+      tsOutEl.textContent = [
+        'Detected: ' + (isMs ? 'Milliseconds' : 'Seconds'),
+        'UTC:      ' + d.toUTCString(),
+        'ISO 8601: ' + d.toISOString(),
+        'Local:    ' + d.toLocaleString(),
+        'Relative: ' + relative(ms)
+      ].join('\n');
+    }
+
+    function convertDate() {
+      if (!dateEl.value) return;
+      var d = new Date(dateEl.value);
+      if (isNaN(d.getTime())) return;
+      var sec = Math.floor(d.getTime() / 1000);
+      lastConvertedSec = String(sec);
+      dateOutEl.textContent = [
+        'Seconds:      ' + sec,
+        'Milliseconds: ' + d.getTime(),
+        'ISO 8601:     ' + d.toISOString()
+      ].join('\n');
+    }
+
+    function tick() {
+      if (!document.body.contains(root)) { clearInterval(timer); return; }
+      nowEl.textContent = String(Math.floor(Date.now() / 1000));
+    }
+
+    var timer = setInterval(tick, 1000);
+    tick();
+
+    var now = new Date();
+    tsEl.value = String(Math.floor(now.getTime() / 1000));
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    dateEl.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    convertTs();
+    convertDate();
+
+    Taste.on(tsEl, 'input', convertTs);
+    Taste.on(dateEl, 'input', convertDate);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copynow') Taste.copy(nowEl.textContent);
+      else if (btn.dataset.act === 'usenow') { tsEl.value = String(Math.floor(Date.now() / 1000)); convertTs(); }
+      else if (btn.dataset.act === 'copyts') Taste.copy(lastConvertedSec);
+    });
+  };
+</script>

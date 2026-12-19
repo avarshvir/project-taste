@@ -1,0 +1,72 @@
+<!-- =========================================================================
+     Project Taste — tools/gitignore-generator.html
+     Combine curated .gitignore templates for languages, IDEs & OSes.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-git"></i></div>
+  <div class="tool-header-text">
+    <h1>Gitignore Generator</h1>
+    <p>Select your languages, editors, and OS presets to generate a clean .gitignore file.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar" id="gi-chips">
+    <label class="check-inline"><input type="checkbox" value="node" checked> Node.js</label>
+    <label class="check-inline"><input type="checkbox" value="python"> Python</label>
+    <label class="check-inline"><input type="checkbox" value="cpp"> C / C++</label>
+    <label class="check-inline"><input type="checkbox" value="go"> Go</label>
+    <label class="check-inline"><input type="checkbox" value="rust"> Rust</label>
+    <label class="check-inline"><input type="checkbox" value="env" checked> .env &amp; Secrets</label>
+    <label class="check-inline"><input type="checkbox" value="vscode" checked> VS Code</label>
+    <label class="check-inline"><input type="checkbox" value="macos" checked> macOS</label>
+    <label class="check-inline"><input type="checkbox" value="windows"> Windows</label>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="gi-out">Generated .gitignore</label>
+    <textarea id="gi-out" class="textarea-taste" rows="14" readonly spellcheck="false"></textarea>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy .gitignore</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .gitignore</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['gitignore-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var $$ = Taste.$$;
+    var outEl = $('#gi-out', root);
+
+    var TPL = {
+      node:    '# Node.js\nnode_modules/\ndist/\nbuild/\nnpm-debug.log*\nyarn-error.log*\n.pnpm-debug.log*',
+      python:  '# Python\n__pycache__/\n*.py[cod]\n.venv/\nvenv/\n.pytest_cache/\n*.egg-info/',
+      cpp:     '# C / C++\nbuild/\n*.o\n*.obj\n*.exe\n*.out\nCMakeFiles/\nCMakeCache.txt',
+      go:      '# Go\n*.exe\n*.test\n*.out\nvendor/',
+      rust:    '# Rust\n/target/\n**/*.rs.bk',
+      env:     '# Environment & Secrets\n.env\n.env.local\n.env.*.local\n*.pem\n*.key',
+      vscode:  '# VS Code\n.vscode/*\n!.vscode/extensions.json',
+      macos:   '# macOS\n.DS_Store\n.AppleDouble\n._*',
+      windows: '# Windows\nThumbs.db\nDesktop.ini\n*.lnk'
+    };
+
+    function render() {
+      var blocks = $$('#gi-chips input:checked', root).map(function (c) { return TPL[c.value]; }).filter(Boolean);
+      outEl.value = blocks.join('\n\n') + (blocks.length ? '\n' : '');
+    }
+
+    Taste.on(root, 'change', 'input[type="checkbox"]', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('.gitignore', outEl.value, 'text/plain');
+    });
+    render();
+  };
+</script>

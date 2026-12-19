@@ -1,0 +1,101 @@
+<!-- =========================================================================
+     Project Taste — tools/http-header-viewer.html
+     Parse raw HTTP headers with explanations for common headers.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-list-columns"></i></div>
+  <div class="tool-header-text">
+    <h1>HTTP Header Viewer</h1>
+    <p>Parse raw HTTP request or response headers and see what each header controls.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label" for="hhv-input">Raw HTTP Headers</label>
+    <textarea id="hhv-input" class="textarea-taste" rows="8" placeholder="Content-Type: application/json" spellcheck="false"></textarea>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copyjson"><i class="bi bi-braces"></i> Copy JSON</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div id="hhv-list" class="hhv-list"></div>
+</div>
+
+<style>
+  .hhv-list { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+  .hhv-row { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); display: grid; gap: 4px; }
+  .hhv-top { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
+  .hhv-name { font-family: var(--font-mono); font-weight: var(--fw-bold); color: var(--accent); }
+  .hhv-val { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+  .hhv-info { font-size: var(--fs-xs); color: var(--text-muted); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['http-header-viewer'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var inputEl = $('#hhv-input', root);
+    var listEl = $('#hhv-list', root);
+    var parsedObj = {};
+
+    var DOCS = {
+      'content-type': 'Media type of the resource or request body.',
+      'cache-control': 'Directives for browser and CDN caching behavior.',
+      'authorization': 'Credentials (e.g., Bearer token or Basic auth) for authentication.',
+      'strict-transport-security': 'Enforces HTTPS connections (HSTS).',
+      'content-security-policy': 'Restricts script/style/media sources to mitigate XSS.',
+      'access-control-allow-origin': 'CORS header specifying allowed cross-origin domains.',
+      'set-cookie': 'Sends a cookie from the server to the browser.',
+      'etag': 'Resource version identifier for conditional caching.',
+      'x-frame-options': 'Controls whether the page can be embedded in an iframe.',
+      'user-agent': 'Identifies the client browser, OS, or HTTP library.'
+    };
+
+    var SAMPLE = [
+      'HTTP/2 200 OK',
+      'Content-Type: application/json; charset=utf-8',
+      'Cache-Control: public, max-age=300, stale-while-revalidate=60',
+      'ETag: "a1b2c3d4"',
+      'Strict-Transport-Security: max-age=31536000; includeSubDomains',
+      'Access-Control-Allow-Origin: *'
+    ].join('\n');
+
+    function parse() {
+      parsedObj = {};
+      listEl.innerHTML = '';
+      inputEl.value.split(/\r?\n/).forEach(function (line) {
+        var idx = line.indexOf(':');
+        if (idx === -1) return;
+        var k = line.slice(0, idx).trim();
+        var v = line.slice(idx + 1).trim();
+        if (!k) return;
+        parsedObj[k] = v;
+        listEl.appendChild(el('div', { class: 'hhv-row' }, [
+          el('div', { class: 'hhv-top' }, [
+            el('span', { class: 'hhv-name', text: k }),
+            el('span', { class: 'hhv-val', text: v })
+          ]),
+          el('span', { class: 'hhv-info', text: DOCS[k.toLowerCase()] || 'Custom or standard HTTP header.' })
+        ]));
+      });
+    }
+
+    Taste.on(inputEl, 'input', parse);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') { inputEl.value = SAMPLE; parse(); }
+      else if (btn.dataset.act === 'clear') { inputEl.value = ''; parse(); }
+      else if (btn.dataset.act === 'copyjson') Taste.copy(JSON.stringify(parsedObj, null, 2));
+    });
+    inputEl.value = SAMPLE;
+    parse();
+  };
+</script>

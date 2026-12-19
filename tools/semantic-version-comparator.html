@@ -1,0 +1,87 @@
+<!-- =========================================================================
+     Project Taste — tools/semantic-version-comparator.html
+     Compare two SemVer versions and sort version lists cleanly.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-sort-numeric-down"></i></div>
+  <div class="tool-header-text">
+    <h1>Semantic Version Comparator</h1>
+    <p>Compare two SemVer strings (including pre-releases) or sort a list of versions.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="sv-a" class="input-taste" type="text" value="1.10.0-beta.2" style="font-family:var(--font-mono);max-width:190px">
+    <strong>vs</strong>
+    <input id="sv-b" class="input-taste" type="text" value="1.10.0" style="font-family:var(--font-mono);max-width:190px">
+    <span id="sv-res" class="stat-chip"><strong>—</strong></span>
+  </div>
+
+  <div class="tool-split" style="margin-top:var(--sp-3)">
+    <div class="field">
+      <label class="field-label" for="sv-list">Sort Version List (one per line)</label>
+      <textarea id="sv-list" class="textarea-taste" rows="8" spellcheck="false">2.0.0
+1.9.0
+1.10.0-alpha.1
+1.10.0
+0.9.5</textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="sv-sorted">Sorted (Newest → Oldest)</label>
+      <textarea id="sv-sorted" class="textarea-taste" rows="8" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['semantic-version-comparator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var aEl = $('#sv-a', root);
+    var bEl = $('#sv-b', root);
+    var resEl = $('#sv-res', root);
+    var listEl = $('#sv-list', root);
+    var sortedEl = $('#sv-sorted', root);
+
+    function parseSemver(v) {
+      var m = String(v || '').trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+      if (!m) return null;
+      return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] ? m[4].split('.') : [] };
+    }
+
+    function cmp(aStr, bStr) {
+      var a = parseSemver(aStr), b = parseSemver(bStr);
+      if (!a || !b) return null;
+      if (a.major !== b.major) return a.major > b.major ? 1 : -1;
+      if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
+      if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
+      if (!a.pre.length && b.pre.length) return 1;
+      if (a.pre.length && !b.pre.length) return -1;
+      for (var i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+        if (a.pre[i] === undefined) return -1;
+        if (b.pre[i] === undefined) return 1;
+        var na = /^\d+$/.test(a.pre[i]) ? Number(a.pre[i]) : a.pre[i];
+        var nb = /^\d+$/.test(b.pre[i]) ? Number(b.pre[i]) : b.pre[i];
+        if (na !== nb) return na > nb ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function render() {
+      var c = cmp(aEl.value, bEl.value);
+      var msg = c === null ? 'Invalid SemVer' : (c > 0 ? aEl.value + ' > ' + bEl.value : (c < 0 ? aEl.value + ' < ' + bEl.value : 'Equal (=)'));
+      resEl.innerHTML = '\x3cstrong\x3e' + Taste.escapeHtml(msg) + '\x3c/strong\x3e';
+
+      var lines = listEl.value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      lines.sort(function (x, y) { var r = cmp(y, x); return r === null ? 0 : r; });
+      sortedEl.value = lines.join('\n');
+    }
+
+    Taste.on(root, 'input', 'input, textarea', render);
+    render();
+  };
+</script>

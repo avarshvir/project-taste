@@ -1,0 +1,161 @@
+<!-- =========================================================================
+     Project Taste — tools/favicon-generator.html
+     Generate multi-size PNG favicons from text/emoji or an uploaded image.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-star"></i></div>
+  <div class="tool-header-text">
+    <h1>Favicon Generator</h1>
+    <p>Create favicons in standard sizes (16×16 to 512×512) from text/emoji or an uploaded image.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="fav-text" style="margin:0 var(--sp-1) 0 0">Text / Emoji</label>
+    <input id="fav-text" class="input-taste" type="text" value="PT" maxlength="4" style="width:90px">
+
+    <label class="field-label" for="fav-bg" style="margin:0 var(--sp-1) 0 var(--sp-2)">Bg</label>
+    <input id="fav-bg" type="color" value="#0284c7" style="width:38px;height:36px;cursor:pointer">
+
+    <label class="field-label" for="fav-fg" style="margin:0 var(--sp-1) 0 var(--sp-2)">Text</label>
+    <input id="fav-fg" type="color" value="#ffffff" style="width:38px;height:36px;cursor:pointer">
+
+    <label class="field-label" for="fav-shape" style="margin:0 var(--sp-1) 0 var(--sp-2)">Shape</label>
+    <select id="fav-shape" class="select-taste" style="width:auto">
+      <option value="rounded" selected>Rounded</option>
+      <option value="circle">Circle</option>
+      <option value="square">Square</option>
+    </select>
+
+    <label class="btn-taste btn-taste-secondary" style="margin-left:auto;cursor:pointer">
+      <i class="bi bi-upload"></i> Upload Image
+      <input id="fav-file" type="file" accept="image/*" hidden>
+    </label>
+  </div>
+
+  <div id="fav-grid" class="fav-grid"></div>
+
+  <div class="field" style="margin-top:var(--sp-4)">
+    <label class="field-label">HTML &lt;head&gt; Tags</label>
+    <pre id="fav-html" class="code-output"></pre>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copyhtml"><i class="bi bi-clipboard-check"></i> Copy HTML Tags</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clearimg"><i class="bi bi-arrow-counterclockwise"></i> Use Text Mode</button>
+  </div>
+</div>
+
+<style>
+  .fav-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+  }
+  .fav-card {
+    padding: var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: grid;
+    justify-items: center;
+    gap: var(--sp-2);
+  }
+  .fav-card span { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['favicon-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var textEl = $('#fav-text', root);
+    var bgEl = $('#fav-bg', root);
+    var fgEl = $('#fav-fg', root);
+    var shapeEl = $('#fav-shape', root);
+    var fileEl = $('#fav-file', root);
+    var gridEl = $('#fav-grid', root);
+    var htmlEl = $('#fav-html', root);
+
+    var SIZES = [16, 32, 48, 180, 192, 512];
+    var uploadedImg = null;
+
+    function drawIcon(size) {
+      var c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      var ctx = c.getContext('2d');
+      var r = shapeEl.value === 'circle' ? size / 2 : (shapeEl.value === 'rounded' ? size * 0.2 : 0);
+
+      ctx.beginPath();
+      ctx.moveTo(r, 0); ctx.arcTo(size, 0, size, size, r);
+      ctx.arcTo(size, size, 0, size, r); ctx.arcTo(0, size, 0, 0, r);
+      ctx.arcTo(0, 0, size, 0, r); ctx.closePath();
+      ctx.clip();
+
+      if (uploadedImg) {
+        ctx.drawImage(uploadedImg, 0, 0, size, size);
+      } else {
+        ctx.fillStyle = bgEl.value;
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = fgEl.value;
+        ctx.font = '700 ' + Math.round(size * 0.48) + 'px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(textEl.value || '★', size / 2, size / 2 + size * 0.03);
+      }
+      return c;
+    }
+
+    function render() {
+      gridEl.innerHTML = '';
+      SIZES.forEach(function (sz) {
+        var canvas = drawIcon(sz);
+        var previewSize = Math.min(64, Math.max(24, sz));
+        var img = el('img', { src: canvas.toDataURL('image/png'), width: previewSize, height: previewSize, alt: sz + 'px' });
+        var dlBtn = el('button', {
+          class: 'btn-taste btn-taste-ghost',
+          type: 'button',
+          style: 'padding:4px 10px;font-size:12px',
+          onclick: function () {
+            canvas.toBlob(function (b) { Taste.download('favicon-' + sz + 'x' + sz + '.png', b, 'image/png'); });
+          }
+        }, [el('i', { class: 'bi bi-download' }), ' PNG']);
+
+        gridEl.appendChild(el('div', { class: 'fav-card' }, [img, el('span', { text: sz + '×' + sz }), dlBtn]));
+      });
+
+      htmlEl.textContent = [
+        '\x3clink rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"\x3e',
+        '\x3clink rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"\x3e',
+        '\x3clink rel="apple-touch-icon" sizes="180x180" href="/favicon-180x180.png"\x3e',
+        '\x3clink rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png"\x3e'
+      ].join('\n');
+    }
+
+    Taste.on(fileEl, 'change', function () {
+      var f = fileEl.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { uploadedImg = img; render(); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
+
+    Taste.on(root, 'input', 'input, select', function (e) { if (e.target !== fileEl) render(); });
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copyhtml') Taste.copy(htmlEl.textContent);
+      else if (btn.dataset.act === 'clearimg') { uploadedImg = null; fileEl.value = ''; render(); }
+    });
+
+    render();
+  };
+</script>

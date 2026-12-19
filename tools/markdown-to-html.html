@@ -1,0 +1,125 @@
+<!-- =========================================================================
+     Project Taste — tools/markdown-to-html.html
+     Convert Markdown into clean, copyable HTML markup.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-filetype-html"></i></div>
+  <div class="tool-header-text">
+    <h1>Markdown to HTML</h1>
+    <p>Convert Markdown documents into clean HTML fragments or full standalone pages.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="check-inline">
+      <input type="checkbox" id="m2h-full">
+      Wrap in full HTML5 document
+    </label>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="m2h-input">Markdown Input <span class="field-hint">Drop .md file</span></label>
+      <textarea id="m2h-input" class="textarea-taste" rows="14" placeholder="# Title" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="m2h-output">HTML Output</label>
+      <textarea id="m2h-output" class="textarea-taste" rows="14" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="convert"><i class="bi bi-arrow-right-circle"></i> Convert</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy HTML</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .html</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['markdown-to-html'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var fullEl = $('#m2h-full', root);
+    var inputEl = $('#m2h-input', root);
+    var outputEl = $('#m2h-output', root);
+
+    var SAMPLE = '# Release Notes\n\n- Added **Markdown to HTML** converter\n- Improved *speed* and `privacy`\n\n> Built for developers.\n\n[Project Taste](https://github.com/avarshvir/project-taste)';
+
+    function inlineMd(s) {
+      return Taste.escapeHtml(s)
+        .replace(/`([^`]+)`/g, '\x3ccode\x3e$1\x3c/code\x3e')
+        .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '\x3cimg src="$2" alt="$1"\x3e')
+        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '\x3ca href="$2"\x3e$1\x3c/a\x3e')
+        .replace(/\*\*([^*]+)\*\*/g, '\x3cstrong\x3e$1\x3c/strong\x3e')
+        .replace(/\*([^*]+)\*/g, '\x3cem\x3e$1\x3c/em\x3e')
+        .replace(/~~([^~]+)~~/g, '\x3cdel\x3e$1\x3c/del\x3e');
+    }
+
+    function convertMd(md) {
+      var lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+      var out = [];
+      var i = 0;
+      while (i < lines.length) {
+        var line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        if (/^```/.test(line.trim())) {
+          var code = []; i++;
+          while (i < lines.length && !/^```/.test(lines[i].trim())) { code.push(lines[i]); i++; }
+          i++;
+          out.push('\x3cpre\x3e\x3ccode\x3e' + Taste.escapeHtml(code.join('\n')) + '\x3c/code\x3e\x3c/pre\x3e');
+          continue;
+        }
+        var hm = line.match(/^(#{1,6})\s+(.*)$/);
+        if (hm) { out.push('\x3ch' + hm[1].length + '\x3e' + inlineMd(hm[2]) + '\x3c/h' + hm[1].length + '\x3e'); i++; continue; }
+        if (/^(-{3,}|\*{3,})$/.test(line.trim())) { out.push('\x3chr\x3e'); i++; continue; }
+        if (/^>\s?/.test(line)) {
+          var bq = [];
+          while (i < lines.length && /^>\s?/.test(lines[i])) { bq.push(inlineMd(lines[i].replace(/^>\s?/, ''))); i++; }
+          out.push('\x3cblockquote\x3e\n  \x3cp\x3e' + bq.join('\x3cbr\x3e') + '\x3c/p\x3e\n\x3c/blockquote\x3e');
+          continue;
+        }
+        if (/^\s*[-*+]\s+/.test(line)) {
+          var ul = [];
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { ul.push('  \x3cli\x3e' + inlineMd(lines[i].replace(/^\s*[-*+]\s+/, '')) + '\x3c/li\x3e'); i++; }
+          out.push('\x3cul\x3e\n' + ul.join('\n') + '\n\x3c/ul\x3e');
+          continue;
+        }
+        if (/^\s*\d+\.\s+/.test(line)) {
+          var ol = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { ol.push('  \x3cli\x3e' + inlineMd(lines[i].replace(/^\s*\d+\.\s+/, '')) + '\x3c/li\x3e'); i++; }
+          out.push('\x3col\x3e\n' + ol.join('\n') + '\n\x3c/ol\x3e');
+          continue;
+        }
+        var p = [];
+        while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|>\s?|\s*[-*+]\s+|\s*\d+\.\s+)/.test(lines[i])) {
+          p.push(inlineMd(lines[i])); i++;
+        }
+        out.push('\x3cp\x3e' + p.join('\x3cbr\x3e') + '\x3c/p\x3e');
+      }
+      var body = out.join('\n\n');
+      if (!fullEl.checked) return body;
+      return '\x3c!DOCTYPE html\x3e\n\x3chtml lang="en"\x3e\n\x3chead\x3e\n  \x3cmeta charset="UTF-8"\x3e\n  \x3ctitle\x3eDocument\x3c/title\x3e\n\x3c/head\x3e\n\x3cbody\x3e\n' + body + '\n\x3c/body\x3e\n\x3c/html\x3e';
+    }
+
+    function run() { outputEl.value = inputEl.value.trim() ? convertMd(inputEl.value) : ''; }
+
+    var actions = {
+      convert: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () { outputEl.value ? Taste.download('converted.html', outputEl.value, 'text/html') : Taste.toast('Nothing to download', 'info'); },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () { inputEl.value = ''; outputEl.value = ''; }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+    Taste.on(inputEl, 'input', Taste.debounce(run, 150));
+    Taste.on(fullEl, 'change', run);
+    Taste.dropzone(inputEl, function (txt) { inputEl.value = txt; run(); });
+  };
+</script>

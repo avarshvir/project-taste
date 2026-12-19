@@ -1,0 +1,89 @@
+<!-- =========================================================================
+     Project Taste — tools/git-cheat-sheet.html
+     Searchable Git Cheat Sheet reference with click-to-copy commands.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-git"></i></div>
+  <div class="tool-header-text">
+    <h1>Git Cheat Sheet</h1>
+    <p>Common Git commands for branching, staging, rebasing, stashing, and undoing changes.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cs-search" class="input-taste" type="search" placeholder="Filter commands or descriptions…" style="max-width:340px">
+    <select id="cs-cat" class="select-taste" style="width:auto"><option value="">All Sections</option></select>
+  </div>
+  <div id="cs-list" class="cs-grid"></div>
+</div>
+
+<style>
+  .cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--sp-2); }
+  .cs-card {
+    padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--bg-subtle); display: grid; gap: 6px; cursor: pointer;
+  }
+  .cs-card:hover { border-color: var(--accent); }
+  .cs-cmd { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--accent); overflow-wrap: anywhere; }
+  .cs-desc { font-size: var(--fs-xs); color: var(--text-muted); }
+  .cs-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['git-cheat-sheet'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#cs-search', root);
+    var catEl = $('#cs-cat', root);
+    var listEl = $('#cs-list', root);
+
+    var ITEMS = [
+      ['Basics', 'git status -sb', 'Compact branch and working tree status'],
+      ['Basics', 'git add -p', 'Interactively stage hunks of changes'],
+      ['Basics', 'git commit -m "feat: add tool"', 'Commit staged changes with a message'],
+      ['Branching', 'git switch -c feature/new-tool', 'Create and switch to a new branch'],
+      ['Branching', 'git branch -d feature/old', 'Delete a merged local branch'],
+      ['Sync', 'git fetch --all --prune', 'Fetch all remotes and prune deleted branches'],
+      ['Sync', 'git pull --rebase origin main', 'Pull latest changes by rebasing local commits'],
+      ['History', 'git log --oneline --graph --decorate -n 20', 'Visual one-line commit graph'],
+      ['Stash', 'git stash push -m "wip"', 'Save uncommitted changes to stash'],
+      ['Stash', 'git stash pop', 'Re-apply and drop the latest stash'],
+      ['Undo', 'git restore <file>', 'Discard unstaged changes in a file'],
+      ['Undo', 'git reset --soft HEAD~1', 'Undo last commit while keeping changes staged'],
+      ['Undo', 'git commit --amend --no-edit', 'Add staged changes to the previous commit'],
+      ['Tags', 'git tag -a v1.0.0 -m "Release 1.0.0"', 'Create an annotated release tag']
+    ];
+
+    var cats = [];
+    ITEMS.forEach(function (it) { if (cats.indexOf(it[0]) === -1) cats.push(it[0]); });
+    cats.forEach(function (c) { catEl.appendChild(el('option', { value: c, text: c })); });
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      var cat = catEl.value;
+      listEl.innerHTML = '';
+      ITEMS.forEach(function (it) {
+        if (cat && it[0] !== cat) return;
+        if (q && it[1].toLowerCase().indexOf(q) === -1 && it[2].toLowerCase().indexOf(q) === -1 && it[0].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'cs-card',
+          title: 'Click to copy',
+          onclick: function () { Taste.copy(it[1]); }
+        }, [
+          el('span', { class: 'cs-tag', text: it[0] }),
+          el('code', { class: 'cs-cmd', text: it[1] }),
+          el('span', { class: 'cs-desc', text: it[2] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    Taste.on(catEl, 'change', render);
+    render();
+  };
+</script>

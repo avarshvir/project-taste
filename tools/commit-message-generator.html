@@ -1,0 +1,85 @@
+<!-- =========================================================================
+     Project Taste — tools/commit-message-generator.html
+     Craft clean, well-scoped Git commit messages with 72-char header guide.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-chat-left-text"></i></div>
+  <div class="tool-header-text">
+    <h1>Commit Message Generator</h1>
+    <p>Build clear Git commit messages with subject-line length tracking and copyable git command.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <select id="cmg-type" class="select-taste" style="width:auto">
+      <option value="feat">feat</option><option value="fix">fix</option><option value="docs">docs</option>
+      <option value="style">style</option><option value="refactor">refactor</option><option value="perf">perf</option>
+      <option value="test">test</option><option value="chore">chore</option>
+    </select>
+    <input id="cmg-scope" class="input-taste" type="text" placeholder="scope (optional, e.g. router)" style="max-width:200px">
+    <input id="cmg-subject" class="input-taste" type="text" placeholder="short imperative summary" style="flex:1">
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="cmg-body">Body (optional — why this change was made)</label>
+    <textarea id="cmg-body" class="textarea-taste" rows="4" placeholder="Explain motivation and contrast with previous behavior…"></textarea>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="cmg-footer">Footer (optional — e.g. Closes #42)</label>
+    <input id="cmg-footer" class="input-taste" type="text" placeholder="Closes #42">
+  </div>
+
+  <div class="stat-row" id="cmg-stats"></div>
+  <pre id="cmg-out" class="code-output"></pre>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Message</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copycmd"><i class="bi bi-terminal"></i> Copy git commit</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['commit-message-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var typeEl = $('#cmg-type', root);
+    var scopeEl = $('#cmg-scope', root);
+    var subjEl = $('#cmg-subject', root);
+    var bodyEl = $('#cmg-body', root);
+    var footEl = $('#cmg-footer', root);
+    var statsEl = $('#cmg-stats', root);
+    var outEl = $('#cmg-out', root);
+
+    subjEl.value = 'add pending developer tools';
+
+    function render() {
+      var scope = scopeEl.value.trim();
+      var header = typeEl.value + (scope ? '(' + scope + ')' : '') + ': ' + subjEl.value.trim();
+      var parts = [header];
+      if (bodyEl.value.trim()) parts.push(bodyEl.value.trim());
+      if (footEl.value.trim()) parts.push(footEl.value.trim());
+      outEl.textContent = parts.join('\n\n');
+
+      var len = header.length;
+      statsEl.innerHTML = '';
+      statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+        el('i', { class: 'bi ' + (len <= 72 ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill') }),
+        el('strong', { text: 'Subject: ' + len + ' / 72 chars' })
+      ]));
+    }
+
+    Taste.on(root, 'input', 'input, textarea, select', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+      else if (btn.dataset.act === 'copycmd') Taste.copy('git commit -m ' + JSON.stringify(outEl.textContent.split('\n')[0]));
+    });
+    render();
+  };
+</script>

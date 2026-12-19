@@ -1,0 +1,87 @@
+<!-- =========================================================================
+     Project Taste — tools/curl-to-axios-converter.html
+     Convert cURL commands into Axios request code.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrow-repeat"></i></div>
+  <div class="tool-header-text">
+    <h1>Curl to Axios Converter</h1>
+    <p>Transform curl CLI commands into structured Axios request snippets.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="c2a-in">cURL Command</label>
+      <textarea id="c2a-in" class="textarea-taste" rows="12" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="c2a-out">Axios Code</label>
+      <textarea id="c2a-out" class="textarea-taste" rows="12" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="convert"><i class="bi bi-arrow-repeat"></i> Convert</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Code</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['curl-to-axios-converter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#c2a-in', root);
+    var outEl = $('#c2a-out', root);
+
+    var SAMPLE = "curl -X POST 'https://api.example.com/v1/users' \\\n  -H 'Authorization: Bearer token123' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"Arshvir\",\"role\":\"engineer\"}'";
+
+    function run() {
+      var raw = inEl.value.trim();
+      if (!raw) { outEl.value = ''; return; }
+      var cleaned = raw.replace(/\\\r?\n/g, ' ');
+      var toks = (cleaned.match(/'[^']*'|"([^"\\]|\\.)*"|\S+/g) || []).map(function (t) {
+        return ((t[0] === "'" && t[t.length - 1] === "'") || (t[0] === '"' && t[t.length - 1] === '"')) ? t.slice(1, -1) : t;
+      });
+      var method = '', url = '', headers = {}, data = null;
+      for (var i = 0; i < toks.length; i++) {
+        var t = toks[i];
+        if (t === 'curl') continue;
+        if (t === '-X' || t === '--request') method = (toks[++i] || 'GET').toLowerCase();
+        else if (t === '-H' || t === '--header') {
+          var h = toks[++i] || '', c = h.indexOf(':');
+          if (c !== -1) headers[h.slice(0, c).trim()] = h.slice(c + 1).trim();
+        } else if (t === '-d' || t === '--data' || t === '--data-raw') {
+          data = toks[++i] || '';
+          if (!method) method = 'post';
+        } else if (/^https?:\/\//i.test(t) || (!t.startsWith('-') && !url)) {
+          url = t;
+        }
+      }
+
+      var cfg = { method: method || 'get', url: url || 'https://example.com' };
+      if (Object.keys(headers).length) cfg.headers = headers;
+      if (data !== null) {
+        try { cfg.data = JSON.parse(data); } catch (e) { cfg.data = data; }
+      }
+      outEl.value = "import axios from 'axios';\n\nconst { data } = await axios(" + JSON.stringify(cfg, null, 2) + ");\nconsole.log(data);";
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'convert') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; outEl.value = ''; }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

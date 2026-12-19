@@ -1,0 +1,107 @@
+<!-- =========================================================================
+     Project Taste — tools/regex-generator.html
+     Generate battle-tested regex patterns from common intents & custom rules.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-magic"></i></div>
+  <div class="tool-header-text">
+    <h1>Regex Generator</h1>
+    <p>Pick a common pattern or configure constraints to generate ready-to-use regexes.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="rg-intent" style="margin:0 var(--sp-1) 0 0">Pattern Intent</label>
+    <select id="rg-intent" class="select-taste" style="width:auto">
+      <option value="email">Email Address</option>
+      <option value="url">HTTP / HTTPS URL</option>
+      <option value="ipv4">IPv4 Address</option>
+      <option value="uuid">UUID v4</option>
+      <option value="hex">HEX Color (#RGB / #RRGGBB)</option>
+      <option value="date">ISO Date (YYYY-MM-DD)</option>
+      <option value="password">Strong Password (8+, upper/lower/digit)</option>
+      <option value="slug">URL Slug (lowercase-hyphen)</option>
+      <option value="phone">International Phone Number</option>
+      <option value="semver">Semantic Version (SemVer)</option>
+    </select>
+    <label class="check-inline"><input type="checkbox" id="rg-anchors" checked> Full-string anchors (^…$)</label>
+  </div>
+
+  <div class="field">
+    <label class="field-label">Generated Pattern</label>
+    <pre id="rg-out" class="code-output"></pre>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="rg-test">Quick Test Input</label>
+    <input id="rg-test" class="input-taste" type="text" placeholder="Type a sample value to test…" style="font-family:var(--font-mono)">
+  </div>
+
+  <div class="stat-row" id="rg-result"></div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Pattern</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copyjs"><i class="bi bi-filetype-js"></i> Copy JS</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['regex-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var intentEl = $('#rg-intent', root);
+    var anchorsEl = $('#rg-anchors', root);
+    var outEl = $('#rg-out', root);
+    var testEl = $('#rg-test', root);
+    var resEl = $('#rg-result', root);
+
+    var CATALOG = {
+      email:    { pat: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', sample: 'hello@project-taste.dev' },
+      url:      { pat: 'https?:\\/\\/[\\w.-]+(?:\\.[\\w.-]+)+[\\w\\-._~:/?#[\\]@!$&\'()*+,;=.]+', sample: 'https://github.com/avarshvir/project-taste' },
+      ipv4:     { pat: '(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)', sample: '192.168.1.42' },
+      uuid:     { pat: '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', sample: '550e8400-e29b-41d4-a716-446655440000' },
+      hex:      { pat: '#(?:[0-9a-fA-F]{3}){1,2}', sample: '#0284c7' },
+      date:     { pat: '\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])', sample: '2026-12-19' },
+      password: { pat: '(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}', sample: 'TasteDev2026' },
+      slug:     { pat: '[a-z0-9]+(?:-[a-z0-9]+)*', sample: 'project-taste-tools' },
+      phone:    { pat: '\\+?[1-9]\\d{1,14}', sample: '+919876543210' },
+      semver:   { pat: '(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?', sample: '1.4.2-beta.1' }
+    };
+
+    function getPattern() {
+      var item = CATALOG[intentEl.value] || CATALOG.email;
+      return anchorsEl.checked ? '^' + item.pat + '$' : item.pat;
+    }
+
+    function render(resetSample) {
+      var item = CATALOG[intentEl.value] || CATALOG.email;
+      var pat = getPattern();
+      outEl.textContent = pat;
+      if (resetSample) testEl.value = item.sample;
+
+      var ok = new RegExp(pat).test(testEl.value);
+      resEl.innerHTML = '';
+      resEl.appendChild(el('span', { class: 'stat-chip' }, [
+        el('i', { class: 'bi ' + (ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill') }),
+        el('strong', { text: ok ? 'Matches test input' : 'Does not match' })
+      ]));
+    }
+
+    Taste.on(intentEl, 'change', function () { render(true); });
+    Taste.on(anchorsEl, 'change', function () { render(false); });
+    Taste.on(testEl, 'input', function () { render(false); });
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      var p = getPattern();
+      if (btn.dataset.act === 'copy') Taste.copy(p);
+      else if (btn.dataset.act === 'copyjs') Taste.copy('const regex = /' + p + '/;');
+    });
+
+    render(true);
+  };
+</script>

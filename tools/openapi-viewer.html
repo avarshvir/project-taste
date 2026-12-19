@@ -1,0 +1,111 @@
+<!-- =========================================================================
+     Project Taste — tools/openapi-viewer.html
+     Interactive OpenAPI 3.x / Swagger JSON endpoint browser.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-file-earmark-text"></i></div>
+  <div class="tool-header-text">
+    <h1>OpenAPI Viewer</h1>
+    <p>Paste an OpenAPI 3.x or Swagger JSON specification to browse endpoints and methods.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="render"><i class="bi bi-eye"></i> Render Spec</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample Spec</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="oa-in">OpenAPI JSON <span class="field-hint">Drop .json spec</span></label>
+      <textarea id="oa-in" class="textarea-taste" rows="15" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Endpoints</label>
+      <div id="oa-view" class="oa-view"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .oa-view { display: grid; gap: var(--sp-2); max-height: 440px; overflow-y: auto; }
+  .oa-head { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
+  .oa-ep { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .oa-m { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: var(--fw-bold); padding: 2px 8px; border-radius: 4px; color: #fff; text-transform: uppercase; }
+  .oa-get { background: #0284c7; } .oa-post { background: #059669; } .oa-put { background: #d97706; } .oa-delete { background: #dc2626; } .oa-patch { background: #7c3aed; }
+  .oa-path { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+  .oa-sum { font-size: var(--fs-xs); color: var(--text-muted); width: 100%; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['openapi-viewer'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var inEl = $('#oa-in', root);
+    var viewEl = $('#oa-view', root);
+
+    var SAMPLE = JSON.stringify({
+      openapi: '3.0.3',
+      info: { title: 'Project Taste API', version: '1.0.0', description: 'Sample OpenAPI 3 specification.' },
+      servers: [{ url: 'https://api.example.com/v1' }],
+      paths: {
+        '/tools': {
+          get: { summary: 'List all developer tools' },
+          post: { summary: 'Register a new tool' }
+        },
+        '/tools/{id}': {
+          get: { summary: 'Get tool details by ID' },
+          delete: { summary: 'Remove a tool' }
+        }
+      }
+    }, null, 2);
+
+    function render() {
+      viewEl.innerHTML = '';
+      var raw = inEl.value.trim();
+      if (!raw) return;
+      try {
+        var spec = JSON.parse(raw);
+        var info = spec.info || {};
+        viewEl.appendChild(el('div', { class: 'oa-head' }, [
+          el('strong', { text: (info.title || 'Untitled API') + ' v' + (info.version || '—') }),
+          el('div', { style: 'font-size:var(--fs-xs);color:var(--text-muted)', text: info.description || '' })
+        ]));
+
+        var paths = spec.paths || {};
+        Object.keys(paths).forEach(function (path) {
+          var methods = paths[path] || {};
+          Object.keys(methods).forEach(function (m) {
+            var ml = m.toLowerCase();
+            if (['get', 'post', 'put', 'delete', 'patch', 'head', 'options'].indexOf(ml) === -1) return;
+            var op = methods[m] || {};
+            viewEl.appendChild(el('div', { class: 'oa-ep' }, [
+              el('span', { class: 'oa-m oa-' + ml, text: ml }),
+              el('span', { class: 'oa-path', text: path }),
+              op.summary ? el('span', { class: 'oa-sum', text: op.summary }) : null
+            ]));
+          });
+        });
+      } catch (err) {
+        viewEl.appendChild(el('div', { class: 'oa-head', text: 'Invalid JSON spec: ' + err.message }));
+      }
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(render, 200));
+    Taste.dropzone(inEl, function (t) { inEl.value = t; render(); });
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'render') render();
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; render(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; render(); }
+    });
+    inEl.value = SAMPLE;
+    render();
+  };
+</script>

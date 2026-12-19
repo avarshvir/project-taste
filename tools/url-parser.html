@@ -1,0 +1,94 @@
+<!-- =========================================================================
+     Project Taste — tools/url-parser.html
+     Break any URL into protocol, host, port, path, hash, and query params.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-link-45deg"></i></div>
+  <div class="tool-header-text">
+    <h1>URL Parser</h1>
+    <p>Inspect every component and decoded query parameter of any URL instantly.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="up-input" class="input-taste" type="text" style="flex:1;font-family:var(--font-mono)"
+      placeholder="https://api.example.com:8443/v1/users?role=admin&page=2#top" spellcheck="false">
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-success" data-act="copyjson"><i class="bi bi-braces"></i> Copy JSON</button>
+  </div>
+
+  <div id="up-parts" class="up-grid"></div>
+  <div class="field" style="margin-top:var(--sp-4)">
+    <label class="field-label">Query Parameters</label>
+    <pre id="up-params" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .up-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); }
+  .up-card { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
+  .up-k { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+  .up-v { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['url-parser'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var inputEl = $('#up-input', root);
+    var partsEl = $('#up-parts', root);
+    var paramsEl = $('#up-params', root);
+    var lastObj = null;
+
+    var SAMPLE = 'https://user@api.project-taste.dev:8443/v2/tools/search?q=json+formatter&category=json&limit=10#results';
+
+    function parse() {
+      var raw = inputEl.value.trim();
+      partsEl.innerHTML = '';
+      if (!raw) { paramsEl.textContent = 'Enter a URL above.'; lastObj = null; return; }
+      try {
+        var u = new URL(raw);
+        var params = {};
+        u.searchParams.forEach(function (v, k) {
+          if (params[k] !== undefined) {
+            params[k] = Array.isArray(params[k]) ? params[k].concat(v) : [params[k], v];
+          } else {
+            params[k] = v;
+          }
+        });
+        lastObj = {
+          protocol: u.protocol, origin: u.origin, host: u.host, hostname: u.hostname,
+          port: u.port || '(default)', pathname: u.pathname, search: u.search || '(none)',
+          hash: u.hash || '(none)', username: u.username || '(none)', params: params
+        };
+
+        Object.keys(lastObj).forEach(function (k) {
+          if (k === 'params') return;
+          partsEl.appendChild(el('div', { class: 'up-card' }, [
+            el('span', { class: 'up-k', text: k }),
+            el('span', { class: 'up-v', text: String(lastObj[k]) })
+          ]));
+        });
+        paramsEl.textContent = Object.keys(params).length ? JSON.stringify(params, null, 2) : 'No query parameters.';
+      } catch (err) {
+        paramsEl.textContent = 'Invalid URL (include protocol like https://).';
+        lastObj = null;
+      }
+    }
+
+    Taste.on(inputEl, 'input', parse);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') { inputEl.value = SAMPLE; parse(); }
+      else if (btn.dataset.act === 'copyjson') lastObj ? Taste.copy(JSON.stringify(lastObj, null, 2)) : Taste.toast('Nothing to copy', 'info');
+    });
+
+    inputEl.value = SAMPLE;
+    parse();
+  };
+</script>

@@ -1,0 +1,108 @@
+<!-- =========================================================================
+     Project Taste — tools/curl-to-fetch-converter.html
+     Convert cURL commands into clean async JavaScript fetch() calls.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrow-repeat"></i></div>
+  <div class="tool-header-text">
+    <h1>Curl to Fetch Converter</h1>
+    <p>Convert curl CLI commands into clean, ready-to-paste JavaScript fetch() code.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="c2f-in">cURL Command</label>
+      <textarea id="c2f-in" class="textarea-taste" rows="12" placeholder="curl -X POST https://api.example.com/items -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;Taste&quot;}'" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="c2f-out">JavaScript fetch()</label>
+      <textarea id="c2f-out" class="textarea-taste" rows="12" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="convert"><i class="bi bi-arrow-repeat"></i> Convert</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Code</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['curl-to-fetch-converter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#c2f-in', root);
+    var outEl = $('#c2f-out', root);
+
+    var SAMPLE = "curl -X POST 'https://api.example.com/v1/tasks' \\\n  -H 'Authorization: Bearer my-token' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"title\":\"Ship Project Taste\",\"done\":true}'";
+
+    function tokenize(cmd) {
+      var cleaned = cmd.replace(/\\\r?\n/g, ' ');
+      var m = cleaned.match(/'[^']*'|"([^"\\]|\\.)*"|\S+/g) || [];
+      return m.map(function (t) {
+        if ((t[0] === "'" && t[t.length - 1] === "'") || (t[0] === '"' && t[t.length - 1] === '"')) {
+          return t.slice(1, -1);
+        }
+        return t;
+      });
+    }
+
+    function parseCurl(cmd) {
+      var toks = tokenize(cmd);
+      var method = '';
+      var url = '';
+      var headers = {};
+      var data = null;
+
+      for (var i = 0; i < toks.length; i++) {
+        var t = toks[i];
+        if (t === 'curl') continue;
+        if (t === '-X' || t === '--request') { method = (toks[++i] || 'GET').toUpperCase(); }
+        else if (t === '-H' || t === '--header') {
+          var h = toks[++i] || '';
+          var c = h.indexOf(':');
+          if (c !== -1) headers[h.slice(0, c).trim()] = h.slice(c + 1).trim();
+        } else if (t === '-d' || t === '--data' || t === '--data-raw' || t === '--data-binary') {
+          data = toks[++i] || '';
+          if (!method) method = 'POST';
+        } else if (t === '-u' || t === '--user') {
+          headers['Authorization'] = 'Basic ' + btoa(toks[++i] || '');
+        } else if (/^https?:\/\//i.test(t) || (!t.startsWith('-') && !url)) {
+          url = t;
+        }
+      }
+      return { method: method || 'GET', url: url || 'https://example.com', headers: headers, data: data };
+    }
+
+    function run() {
+      if (!inEl.value.trim()) { outEl.value = ''; return; }
+      var req = parseCurl(inEl.value);
+      var opts = { method: req.method };
+      if (Object.keys(req.headers).length) opts.headers = req.headers;
+      if (req.data !== null) opts.body = req.data;
+
+      outEl.value = [
+        'const response = await fetch(' + JSON.stringify(req.url) + ', ' + JSON.stringify(opts, null, 2) + ');',
+        'const data = await response.json();',
+        'console.log(data);'
+      ].join('\n');
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'convert') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; outEl.value = ''; }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

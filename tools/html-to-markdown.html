@@ -1,0 +1,106 @@
+<!-- =========================================================================
+     Project Taste — tools/html-to-markdown.html
+     Convert HTML markup cleanly back into Markdown using DOMParser.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-markdown-fill"></i></div>
+  <div class="tool-header-text">
+    <h1>HTML to Markdown</h1>
+    <p>Convert HTML elements, lists, links, tables, and code blocks into clean Markdown.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="h2m-input">HTML Input <span class="field-hint">Drop .html file</span></label>
+      <textarea id="h2m-input" class="textarea-taste" rows="14" placeholder="Paste HTML here…" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="h2m-output">Markdown Output</label>
+      <textarea id="h2m-output" class="textarea-taste" rows="14" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="convert"><i class="bi bi-arrow-right-circle"></i> Convert</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy MD</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .md</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['html-to-markdown'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inputEl = $('#h2m-input', root);
+    var outputEl = $('#h2m-output', root);
+
+    var SAMPLE = '\x3ch1\x3eProject Taste\x3c/h1\x3e\x3cp\x3eA \x3cstrong\x3efast\x3c/strong\x3e, \x3cem\x3eoffline-ready\x3c/em\x3e toolkit with \x3ccode\x3ezero\x3c/code\x3e tracking.\x3c/p\x3e\x3cul\x3e\x3cli\x3eHTML to Markdown\x3c/li\x3e\x3cli\x3e\x3ca href="https://github.com/avarshvir/project-taste"\x3eGitHub Repo\x3c/a\x3e\x3c/li\x3e\x3c/ul\x3e\x3cblockquote\x3e\x3cp\x3eLocal-first by design.\x3c/p\x3e\x3c/blockquote\x3e';
+
+    function walk(node) {
+      if (node.nodeType === 3) return node.nodeValue.replace(/\s+/g, ' ');
+      if (node.nodeType !== 1) return '';
+      var tag = node.tagName.toLowerCase();
+      if (tag === 'script' || tag === 'style') return '';
+      var inner = Array.from(node.childNodes).map(walk).join('');
+
+      if (/^h[1-6]$/.test(tag)) return '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + inner.trim() + '\n\n';
+      if (tag === 'p') return '\n\n' + inner.trim() + '\n\n';
+      if (tag === 'br') return '  \n';
+      if (tag === 'hr') return '\n\n---\n\n';
+      if (tag === 'strong' || tag === 'b') return '**' + inner.trim() + '**';
+      if (tag === 'em' || tag === 'i') return '*' + inner.trim() + '*';
+      if (tag === 'del' || tag === 's') return '~~' + inner.trim() + '~~';
+      if (tag === 'code' && node.parentElement && node.parentElement.tagName.toLowerCase() !== 'pre') {
+        return '`' + node.textContent + '`';
+      }
+      if (tag === 'pre') return '\n\n```\n' + node.textContent.trim() + '\n```\n\n';
+      if (tag === 'a') {
+        var href = node.getAttribute('href') || '';
+        return '[' + (inner.trim() || href) + '](' + href + ')';
+      }
+      if (tag === 'img') {
+        return '![' + (node.getAttribute('alt') || '') + '](' + (node.getAttribute('src') || '') + ')';
+      }
+      if (tag === 'blockquote') {
+        return '\n\n' + inner.trim().split('\n').map(function (l) { return '> ' + l.trim(); }).join('\n') + '\n\n';
+      }
+      if (tag === 'ul') {
+        var items = Array.from(node.children).filter(function (c) { return c.tagName.toLowerCase() === 'li'; })
+          .map(function (li) { return '- ' + walk(li).trim(); });
+        return '\n\n' + items.join('\n') + '\n\n';
+      }
+      if (tag === 'ol') {
+        var oitems = Array.from(node.children).filter(function (c) { return c.tagName.toLowerCase() === 'li'; })
+          .map(function (li, idx) { return (idx + 1) + '. ' + walk(li).trim(); });
+        return '\n\n' + oitems.join('\n') + '\n\n';
+      }
+      return inner;
+    }
+
+    function run() {
+      var raw = inputEl.value.trim();
+      if (!raw) { outputEl.value = ''; return; }
+      var doc = new DOMParser().parseFromString(raw, 'text/html');
+      outputEl.value = walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    var actions = {
+      convert: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () { outputEl.value ? Taste.download('converted.md', outputEl.value, 'text/markdown') : Taste.toast('Nothing to download', 'info'); },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () { inputEl.value = ''; outputEl.value = ''; }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+    Taste.on(inputEl, 'input', Taste.debounce(run, 150));
+    Taste.dropzone(inputEl, function (txt) { inputEl.value = txt; run(); });
+  };
+</script>

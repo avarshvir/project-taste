@@ -1,0 +1,122 @@
+<!-- =========================================================================
+     Project Taste — tools/svg-preview.html
+     Live SVG renderer with background switcher, zoom, and PNG export.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-image"></i></div>
+  <div class="tool-header-text">
+    <h1>SVG Preview</h1>
+    <p>Render raw SVG markup live, inspect dimensions, toggle backgrounds, and export as PNG.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="svgp-bg" style="margin:0 var(--sp-1) 0 0">Canvas</label>
+    <select id="svgp-bg" class="select-taste" style="width:auto">
+      <option value="checker" selected>Checkerboard</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+    <label class="field-label" for="svgp-zoom" style="margin:0 var(--sp-1) 0 var(--sp-2)">Zoom: <strong id="svgp-zoom-v">100%</strong></label>
+    <input id="svgp-zoom" type="range" min="25" max="300" value="100" style="width:140px;accent-color:var(--accent)">
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="svgp-input">SVG Source <span class="field-hint">Drop .svg file</span></label>
+      <textarea id="svgp-input" class="textarea-taste" rows="14" placeholder="Paste SVG code here…" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Live Preview</label>
+      <div id="svgp-stage" class="svgp-stage bg-checker"><div id="svgp-canvas"></div></div>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="png"><i class="bi bi-download"></i> Export PNG</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy SVG</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<style>
+  .svgp-stage {
+    min-height: 320px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    padding: var(--sp-4);
+  }
+  .svgp-stage.bg-checker {
+    background:
+      linear-gradient(45deg, var(--bg-subtle) 25%, transparent 25%) 0 0/16px 16px,
+      linear-gradient(-45deg, var(--bg-subtle) 25%, transparent 25%) 0 0/16px 16px,
+      var(--surface);
+  }
+  .svgp-stage.bg-light { background: #ffffff; }
+  .svgp-stage.bg-dark  { background: #0f172a; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['svg-preview'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var bgEl = $('#svgp-bg', root);
+    var zoomEl = $('#svgp-zoom', root);
+    var zoomVEl = $('#svgp-zoom-v', root);
+    var inputEl = $('#svgp-input', root);
+    var stageEl = $('#svgp-stage', root);
+    var canvasEl = $('#svgp-canvas', root);
+
+    var SAMPLE = '\x3csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160"\x3e\n  \x3crect x="12" y="12" width="136" height="136" rx="28" fill="#0284c7"/\x3e\n  \x3ccircle cx="80" cy="80" r="36" fill="#38bdf8"/\x3e\n  \x3cpolygon points="80,54 102,94 58,94" fill="#ffffff"/\x3e\n\x3c/svg\x3e';
+
+    function render() {
+      canvasEl.innerHTML = inputEl.value;
+      var z = Number(zoomEl.value) / 100;
+      zoomVEl.textContent = zoomEl.value + '%';
+      canvasEl.style.transform = 'scale(' + z + ')';
+      stageEl.className = 'svgp-stage bg-' + bgEl.value;
+    }
+
+    function exportPng() {
+      var svgNode = canvasEl.querySelector('svg');
+      if (!svgNode) { Taste.toast('No valid SVG to export', 'error'); return; }
+      var xml = new XMLSerializer().serializeToString(svgNode);
+      var blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement('canvas');
+        c.width = img.width || 512;
+        c.height = img.height || 512;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (pngBlob) { Taste.download('preview.png', pngBlob, 'image/png'); });
+      };
+      img.src = url;
+    }
+
+    var actions = {
+      png: exportPng,
+      copy: function () { Taste.copy(inputEl.value); },
+      sample: function () { inputEl.value = SAMPLE; render(); },
+      clear: function () { inputEl.value = ''; render(); }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+    Taste.on(inputEl, 'input', Taste.debounce(render, 120));
+    Taste.on(bgEl, 'change', render);
+    Taste.on(zoomEl, 'input', render);
+    Taste.dropzone(inputEl, function (txt) { inputEl.value = txt; render(); });
+
+    inputEl.value = SAMPLE;
+    render();
+  };
+</script>

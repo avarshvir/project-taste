@@ -1,0 +1,83 @@
+<!-- =========================================================================
+     Project Taste — tools/ip-cidr-calculator.html
+     IPv4 CIDR subnet mask, broadcast, usable host range & wildcard calculator.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-diagram-3"></i></div>
+  <div class="tool-header-text">
+    <h1>IP CIDR Calculator</h1>
+    <p>Compute network address, broadcast, netmask, wildcard, and usable IPv4 host ranges.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cidr-in" class="input-taste" type="text" value="192.168.10.42/24"
+      placeholder="e.g. 10.0.0.1/16" style="font-family:var(--font-mono);max-width:260px">
+    <button class="btn-taste btn-taste-primary" data-act="calc"><i class="bi bi-calculator"></i> Calculate</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Result</button>
+  </div>
+
+  <pre id="cidr-out" class="code-output"></pre>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['ip-cidr-calculator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#cidr-in', root);
+    var outEl = $('#cidr-out', root);
+
+    function toInt(ip) {
+      var p = ip.split('.').map(Number);
+      if (p.length !== 4 || p.some(function (n) { return isNaN(n) || n < 0 || n > 255; })) return null;
+      return (((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3]) >>> 0;
+    }
+
+    function toIp(n) {
+      return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+    }
+
+    function run() {
+      var parts = inEl.value.trim().split('/');
+      var ipInt = toInt(parts[0] || '');
+      var prefix = parts[1] !== undefined ? Number(parts[1]) : 24;
+      if (ipInt === null || isNaN(prefix) || prefix < 0 || prefix > 32) {
+        outEl.textContent = 'Enter a valid IPv4 CIDR (e.g., 192.168.1.0/24).';
+        return;
+      }
+
+      var mask = prefix === 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) >>> 0;
+      var wildcard = (~mask) >>> 0;
+      var network = (ipInt & mask) >>> 0;
+      var broadcast = (network | wildcard) >>> 0;
+      var total = Math.pow(2, 32 - prefix);
+      var usable = prefix >= 31 ? total : Math.max(0, total - 2);
+      var firstHost = prefix >= 31 ? network : (network + 1) >>> 0;
+      var lastHost = prefix >= 31 ? broadcast : (broadcast - 1) >>> 0;
+
+      outEl.textContent = [
+        'CIDR Block:        ' + toIp(network) + '/' + prefix,
+        'Network Address:   ' + toIp(network),
+        'Broadcast Address: ' + toIp(broadcast),
+        'Subnet Mask:       ' + toIp(mask),
+        'Wildcard Mask:     ' + toIp(wildcard),
+        'First Usable Host: ' + toIp(firstHost),
+        'Last Usable Host:  ' + toIp(lastHost),
+        'Total Addresses:   ' + total.toLocaleString(),
+        'Usable Hosts:      ' + usable.toLocaleString()
+      ].join('\n');
+    }
+
+    Taste.on(inEl, 'input', run);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'calc') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+    });
+    run();
+  };
+</script>

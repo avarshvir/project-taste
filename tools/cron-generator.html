@@ -1,0 +1,132 @@
+<!-- =========================================================================
+     Project Taste — tools/cron-generator.html
+     Visual 5-field cron expression builder with presets and next runs.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-clock-history"></i></div>
+  <div class="tool-header-text">
+    <h1>Cron Generator</h1>
+    <p>Build 5-field cron schedules visually with presets and preview upcoming run times.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="cg2-preset" style="margin:0 var(--sp-1) 0 0">Preset</label>
+    <select id="cg2-preset" class="select-taste" style="width:auto">
+      <option value="">Choose preset…</option>
+      <option value="*/5 * * * *">Every 5 minutes</option>
+      <option value="0 * * * *">Every hour (at :00)</option>
+      <option value="0 9 * * *">Daily at 09:00</option>
+      <option value="0 9 * * 1-5">Weekdays at 09:00</option>
+      <option value="0 0 * * 0">Weekly (Sunday midnight)</option>
+      <option value="0 0 1 * *">Monthly (1st at midnight)</option>
+    </select>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Expression</button>
+  </div>
+
+  <div class="cg2-fields">
+    <div class="field"><label class="field-label" for="cg2-min">Minute (0-59)</label><input id="cg2-min" class="input-taste" value="0" style="font-family:var(--font-mono)"></div>
+    <div class="field"><label class="field-label" for="cg2-hr">Hour (0-23)</label><input id="cg2-hr" class="input-taste" value="9" style="font-family:var(--font-mono)"></div>
+    <div class="field"><label class="field-label" for="cg2-dom">Day of Month (1-31)</label><input id="cg2-dom" class="input-taste" value="*" style="font-family:var(--font-mono)"></div>
+    <div class="field"><label class="field-label" for="cg2-mon">Month (1-12)</label><input id="cg2-mon" class="input-taste" value="*" style="font-family:var(--font-mono)"></div>
+    <div class="field"><label class="field-label" for="cg2-dow">Day of Week (0-6)</label><input id="cg2-dow" class="input-taste" value="1-5" style="font-family:var(--font-mono)"></div>
+  </div>
+
+  <div class="cg2-banner">
+    <code id="cg2-expr" class="cg2-expr">0 9 * * 1-5</code>
+    <span id="cg2-desc" class="cg2-desc"></span>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Next 5 Scheduled Runs (Local Time)</label>
+    <pre id="cg2-runs" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .cg2-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-3); }
+  .cg2-banner {
+    margin-top: var(--sp-3);
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    text-align: center;
+    display: grid;
+    gap: 6px;
+  }
+  .cg2-expr { font-family: var(--font-mono); font-size: var(--fs-2xl); font-weight: var(--fw-bold); color: var(--accent); }
+  .cg2-desc { color: var(--text-muted); font-size: var(--fs-sm); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['cron-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var presetEl = $('#cg2-preset', root);
+    var fields = ['min', 'hr', 'dom', 'mon', 'dow'].map(function (k) { return $('#cg2-' + k, root); });
+    var exprEl = $('#cg2-expr', root);
+    var descEl = $('#cg2-desc', root);
+    var runsEl = $('#cg2-runs', root);
+
+    function matchPart(expr, val, min, max) {
+      return expr.split(',').some(function (seg) {
+        var stepSplit = seg.split('/');
+        var base = stepSplit[0];
+        var step = stepSplit[1] ? parseInt(stepSplit[1], 10) : 1;
+        if (isNaN(step) || step <= 0) return false;
+        if (base === '*') return (val - min) % step === 0;
+        if (base.indexOf('-') !== -1) {
+          var r = base.split('-').map(Number);
+          return val >= r[0] && val <= r[1] && (val - r[0]) % step === 0;
+        }
+        return Number(base) === val;
+      });
+    }
+
+    function nextRuns(parts, limit) {
+      var out = [];
+      var d = new Date();
+      d.setSeconds(0, 0);
+      d.setMinutes(d.getMinutes() + 1);
+      var guard = 0;
+      while (out.length < limit && guard < 100000) {
+        guard++;
+        if (
+          matchPart(parts[3], d.getMonth() + 1, 1, 12) &&
+          matchPart(parts[2], d.getDate(), 1, 31) &&
+          matchPart(parts[4], d.getDay(), 0, 6) &&
+          matchPart(parts[1], d.getHours(), 0, 23) &&
+          matchPart(parts[0], d.getMinutes(), 0, 59)
+        ) {
+          out.push(d.toLocaleString());
+        }
+        d.setMinutes(d.getMinutes() + 1);
+      }
+      return out;
+    }
+
+    function render() {
+      var parts = fields.map(function (f) { return f.value.trim() || '*'; });
+      var expr = parts.join(' ');
+      exprEl.textContent = expr;
+      descEl.textContent = 'Minute: ' + parts[0] + ' · Hour: ' + parts[1] + ' · Day: ' + parts[2] + ' · Month: ' + parts[3] + ' · Weekday: ' + parts[4];
+      var runs = nextRuns(parts, 5);
+      runsEl.textContent = runs.length ? runs.map(function (r, i) { return (i + 1) + '. ' + r; }).join('\n') : 'No matching runs found within search window (check syntax).';
+    }
+
+    Taste.on(presetEl, 'change', function () {
+      if (!presetEl.value) return;
+      var p = presetEl.value.split(' ');
+      p.forEach(function (v, i) { if (fields[i]) fields[i].value = v; });
+      render();
+    });
+    Taste.on(root, 'input', 'input', render);
+    Taste.on(root, 'click', '[data-act="copy"]', function () { Taste.copy(exprEl.textContent); });
+    render();
+  };
+</script>

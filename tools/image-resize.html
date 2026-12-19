@@ -1,0 +1,157 @@
+<!-- =========================================================================
+     Project Taste — tools/image-resize.html
+     Client-side image resizer & compressor powered by HTML5 Canvas.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-aspect-ratio"></i></div>
+  <div class="tool-header-text">
+    <h1>Image Resize</h1>
+    <p>Resize and compress images locally in your browser with aspect-ratio lock and format export.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <label class="dropzone" for="ir-file" id="ir-drop">
+    <i class="bi bi-aspect-ratio"></i>
+    <span class="dropzone-title">Drop an image or click to upload</span>
+    <span class="dropzone-sub">PNG, JPEG, WebP — never uploaded to any server</span>
+    <input id="ir-file" type="file" accept="image/*" hidden>
+  </label>
+
+  <div class="toolbar">
+    <label class="field-label" for="ir-w" style="margin:0 var(--sp-1) 0 0">Width</label>
+    <input id="ir-w" class="input-taste" type="number" min="1" max="8000" value="800" style="width:92px">
+
+    <label class="field-label" for="ir-h" style="margin:0 var(--sp-1) 0 var(--sp-2)">Height</label>
+    <input id="ir-h" class="input-taste" type="number" min="1" max="8000" value="600" style="width:92px">
+
+    <label class="check-inline"><input type="checkbox" id="ir-lock" checked> Lock ratio</label>
+
+    <label class="field-label" for="ir-fmt" style="margin:0 var(--sp-1) 0 var(--sp-2)">Format</label>
+    <select id="ir-fmt" class="select-taste" style="width:auto">
+      <option value="image/webp" selected>WebP</option>
+      <option value="image/jpeg">JPEG</option>
+      <option value="image/png">PNG</option>
+    </select>
+
+    <label class="field-label" for="ir-qual" style="margin:0 var(--sp-1) 0 var(--sp-2)">Quality: <strong id="ir-qual-v">85%</strong></label>
+    <input id="ir-qual" type="range" min="10" max="100" value="85" style="width:110px;accent-color:var(--accent)">
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="process"><i class="bi bi-sliders"></i> Resize &amp; Preview</button>
+    <button class="btn-taste btn-taste-success" data-act="download"><i class="bi bi-download"></i> Download Resized</button>
+  </div>
+
+  <div class="stat-row" id="ir-stats"></div>
+  <div id="ir-preview" class="ir-preview" hidden><img id="ir-img" alt="Resized preview"></div>
+</div>
+
+<style>
+  .ir-preview {
+    padding: var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    text-align: center;
+  }
+  .ir-preview img { max-width: 100%; max-height: 360px; border-radius: var(--radius-sm); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['image-resize'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var fileEl = $('#ir-file', root);
+    var dropEl = $('#ir-drop', root);
+    var wEl = $('#ir-w', root);
+    var hEl = $('#ir-h', root);
+    var lockEl = $('#ir-lock', root);
+    var fmtEl = $('#ir-fmt', root);
+    var qualEl = $('#ir-qual', root);
+    var qualVEl = $('#ir-qual-v', root);
+    var statsEl = $('#ir-stats', root);
+    var prevWrap = $('#ir-preview', root);
+    var imgOut = $('#ir-img', root);
+
+    var srcImg = null;
+    var origSize = 0;
+    var origRatio = 1;
+    var lastBlob = null;
+
+    function loadFile(file) {
+      if (!file || !file.type.startsWith('image/')) { Taste.toast('Choose an image file', 'error'); return; }
+      origSize = file.size;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          srcImg = img;
+          origRatio = img.width / img.height;
+          wEl.value = img.width;
+          hEl.value = img.height;
+          process();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function process() {
+      if (!srcImg) { Taste.toast('Upload an image first', 'info'); return; }
+      var w = Math.max(1, parseInt(wEl.value, 10) || srcImg.width);
+      var h = Math.max(1, parseInt(hEl.value, 10) || srcImg.height);
+      var fmt = fmtEl.value;
+      var q = Number(qualEl.value) / 100;
+
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(srcImg, 0, 0, w, h);
+
+      c.toBlob(function (blob) {
+        if (!blob) return;
+        lastBlob = blob;
+        imgOut.src = URL.createObjectURL(blob);
+        prevWrap.hidden = false;
+        statsEl.innerHTML = '';
+        [
+          ['bi-aspect-ratio', w + ' × ' + h + ' px'],
+          ['bi-file-earmark', 'Original: ' + Taste.bytes(origSize)],
+          ['bi-file-earmark-zip', 'New: ' + Taste.bytes(blob.size)]
+        ].forEach(function (it) {
+          statsEl.appendChild(el('span', { class: 'stat-chip' }, [el('i', { class: 'bi ' + it[0] }), el('strong', { text: it[1] })]));
+        });
+      }, fmt, q);
+    }
+
+    Taste.on(wEl, 'input', function () {
+      if (lockEl.checked && srcImg) hEl.value = Math.max(1, Math.round((parseInt(wEl.value, 10) || 1) / origRatio));
+    });
+    Taste.on(hEl, 'input', function () {
+      if (lockEl.checked && srcImg) wEl.value = Math.max(1, Math.round((parseInt(hEl.value, 10) || 1) * origRatio));
+    });
+    Taste.on(qualEl, 'input', function () { qualVEl.textContent = qualEl.value + '%'; });
+    Taste.on(fileEl, 'change', function () { if (fileEl.files[0]) loadFile(fileEl.files[0]); });
+
+    ['dragenter', 'dragover'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.add('is-dragover'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.remove('is-dragover'); }); });
+    dropEl.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'process') process();
+      else if (btn.dataset.act === 'download') {
+        if (!lastBlob) { Taste.toast('Resize an image first', 'info'); return; }
+        var ext = fmtEl.value.split('/')[1];
+        Taste.download('resized.' + ext, lastBlob, fmtEl.value);
+      }
+    });
+  };
+</script>

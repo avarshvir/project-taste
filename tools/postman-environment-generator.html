@@ -1,0 +1,86 @@
+<!-- =========================================================================
+     Project Taste — tools/postman-environment-generator.html
+     Generate import-ready Postman Environment JSON from key=value pairs.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-collection"></i></div>
+  <div class="tool-header-text">
+    <h1>Postman Environment Generator</h1>
+    <p>Convert KEY=VALUE lines into an importable Postman Environment JSON file.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="pm-name" style="margin:0 var(--sp-1) 0 0">Environment Name</label>
+    <input id="pm-name" class="input-taste" type="text" value="Local Development" style="max-width:240px">
+    <label class="check-inline"><input type="checkbox" id="pm-secret"> Mark keys with SECRET/TOKEN/KEY as secret</label>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="pm-in">Variables (KEY=VALUE per line)</label>
+      <textarea id="pm-in" class="textarea-taste" rows="12" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="pm-out">Postman Environment JSON</label>
+      <textarea id="pm-out" class="textarea-taste" rows="12" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy JSON</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .json</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['postman-environment-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var nameEl = $('#pm-name', root);
+    var secretEl = $('#pm-secret', root);
+    var inEl = $('#pm-in', root);
+    var outEl = $('#pm-out', root);
+
+    var SAMPLE = 'BASE_URL=http://localhost:8000\nAPI_VERSION=v1\nAUTH_TOKEN=replace-me\nTIMEOUT_MS=5000';
+
+    function run() {
+      var values = [];
+      inEl.value.split(/\r?\n/).forEach(function (line) {
+        var t = line.trim();
+        if (!t || t[0] === '#') return;
+        var eq = t.indexOf('=');
+        if (eq === -1) return;
+        var k = t.slice(0, eq).trim();
+        var v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+        var isSecret = secretEl.checked && /(SECRET|TOKEN|KEY|PASS)/i.test(k);
+        values.push({ key: k, value: v, type: isSecret ? 'secret' : 'default', enabled: true });
+      });
+
+      var env = {
+        id: Taste.uid(12),
+        name: nameEl.value.trim() || 'Environment',
+        values: values,
+        _postman_variable_scope: 'environment',
+        _postman_exported_at: new Date().toISOString()
+      };
+      outEl.value = JSON.stringify(env, null, 2);
+    }
+
+    Taste.on(root, 'input', 'input, textarea', run);
+    Taste.on(root, 'change', 'input[type="checkbox"]', run);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download(Taste.slugify(nameEl.value || 'env') + '.postman_environment.json', outEl.value, 'application/json');
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

@@ -1,0 +1,107 @@
+<!-- =========================================================================
+     Project Taste — tools/http-request-builder.html
+     Compose HTTP requests, export cURL/raw HTTP, or send directly via fetch().
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-hammer"></i></div>
+  <div class="tool-header-text">
+    <h1>HTTP Request Builder</h1>
+    <p>Compose HTTP requests, generate cURL commands, or test CORS-enabled endpoints live.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <select id="hrb-method" class="select-taste" style="width:110px">
+      <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+    </select>
+    <input id="hrb-url" class="input-taste" type="text" value="https://jsonplaceholder.typicode.com/todos/1" style="flex:1;font-family:var(--font-mono)">
+    <button class="btn-taste btn-taste-primary" data-act="send"><i class="bi bi-send"></i> Send</button>
+    <button class="btn-taste btn-taste-success" data-act="copycurl"><i class="bi bi-terminal"></i> Copy cURL</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="hrb-headers">Headers (Key: Value per line)</label>
+      <textarea id="hrb-headers" class="textarea-taste" rows="5" spellcheck="false">Accept: application/json</textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="hrb-body">Body (for POST / PUT / PATCH)</label>
+      <textarea id="hrb-body" class="textarea-taste" rows="5" placeholder='{"hello":"world"}' spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Generated cURL</label>
+    <pre id="hrb-curl" class="code-output"></pre>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Response</label>
+    <pre id="hrb-res" class="code-output">Click "Send" to execute the request (CORS applies in browser).</pre>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['http-request-builder'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var methodEl = $('#hrb-method', root);
+    var urlEl = $('#hrb-url', root);
+    var headersEl = $('#hrb-headers', root);
+    var bodyEl = $('#hrb-body', root);
+    var curlEl = $('#hrb-curl', root);
+    var resEl = $('#hrb-res', root);
+
+    function parseHeaders() {
+      var h = {};
+      headersEl.value.split(/\r?\n/).forEach(function (l) {
+        var idx = l.indexOf(':');
+        if (idx !== -1) h[l.slice(0, idx).trim()] = l.slice(idx + 1).trim();
+      });
+      return h;
+    }
+
+    function updateCurl() {
+      var m = methodEl.value;
+      var u = urlEl.value.trim() || 'https://example.com';
+      var h = parseHeaders();
+      var parts = ['curl -X ' + m + " '" + u + "'"];
+      Object.keys(h).forEach(function (k) { parts.push("  -H '" + k + ': ' + h[k] + "'"); });
+      if (m !== 'GET' && m !== 'HEAD' && bodyEl.value.trim()) {
+        parts.push("  -d '" + bodyEl.value.trim().replace(/'/g, "'\\''") + "'");
+      }
+      curlEl.textContent = parts.join(' \\\n');
+    }
+
+    async function sendReq() {
+      var m = methodEl.value;
+      var u = urlEl.value.trim();
+      if (!u) return;
+      resEl.textContent = 'Sending ' + m + ' ' + u + '…';
+      var t0 = performance.now();
+      try {
+        var opts = { method: m, headers: parseHeaders() };
+        if (m !== 'GET' && m !== 'HEAD' && bodyEl.value.trim()) opts.body = bodyEl.value;
+        var r = await fetch(u, opts);
+        var txt = await r.text();
+        var ms = Math.round(performance.now() - t0);
+        try { txt = JSON.stringify(JSON.parse(txt), null, 2); } catch (e) {}
+        resEl.textContent = 'HTTP ' + r.status + ' ' + r.statusText + ' (' + ms + ' ms)\n\n' + txt;
+      } catch (err) {
+        resEl.textContent = 'Request failed (network or CORS restriction): ' + err.message;
+      }
+    }
+
+    Taste.on(root, 'input', 'input, textarea, select', updateCurl);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'send') sendReq();
+      else if (btn.dataset.act === 'copycurl') Taste.copy(curlEl.textContent);
+    });
+    updateCurl();
+  };
+</script>

@@ -1,0 +1,89 @@
+<!-- =========================================================================
+     Project Taste — tools/docker-cheat-sheet.html
+     Searchable Docker Cheat Sheet reference with click-to-copy commands.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-box"></i></div>
+  <div class="tool-header-text">
+    <h1>Docker Cheat Sheet</h1>
+    <p>Essential Docker and Docker Compose CLI commands—click any card to copy.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cs-search" class="input-taste" type="search" placeholder="Filter commands or descriptions…" style="max-width:340px">
+    <select id="cs-cat" class="select-taste" style="width:auto"><option value="">All Sections</option></select>
+  </div>
+  <div id="cs-list" class="cs-grid"></div>
+</div>
+
+<style>
+  .cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--sp-2); }
+  .cs-card {
+    padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--bg-subtle); display: grid; gap: 6px; cursor: pointer;
+  }
+  .cs-card:hover { border-color: var(--accent); }
+  .cs-cmd { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--accent); overflow-wrap: anywhere; }
+  .cs-desc { font-size: var(--fs-xs); color: var(--text-muted); }
+  .cs-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['docker-cheat-sheet'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#cs-search', root);
+    var catEl = $('#cs-cat', root);
+    var listEl = $('#cs-list', root);
+
+    var ITEMS = [
+      ['Containers', 'docker ps -a', 'List all containers (running and stopped)'],
+      ['Containers', 'docker run -d -p 8080:80 --name web nginx', 'Run a container in detached mode with port mapping'],
+      ['Containers', 'docker exec -it <container> sh', 'Open an interactive shell inside a running container'],
+      ['Containers', 'docker logs -f --tail 100 <container>', 'Stream the last 100 log lines of a container'],
+      ['Containers', 'docker stop <container> && docker rm <container>', 'Stop and remove a container'],
+      ['Images', 'docker build -t myapp:latest .', 'Build an image from the Dockerfile in current directory'],
+      ['Images', 'docker images', 'List local Docker images'],
+      ['Images', 'docker rmi <image>', 'Remove an image'],
+      ['Compose', 'docker compose up -d --build', 'Build and start services in detached mode'],
+      ['Compose', 'docker compose down -v', 'Stop services and remove networks & volumes'],
+      ['Compose', 'docker compose logs -f', 'Follow logs for all compose services'],
+      ['Volumes', 'docker volume ls', 'List all Docker volumes'],
+      ['Networks', 'docker network ls', 'List all Docker networks'],
+      ['Cleanup', 'docker system prune -af', 'Remove unused containers, networks, and dangling images']
+    ];
+
+    var cats = [];
+    ITEMS.forEach(function (it) { if (cats.indexOf(it[0]) === -1) cats.push(it[0]); });
+    cats.forEach(function (c) { catEl.appendChild(el('option', { value: c, text: c })); });
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      var cat = catEl.value;
+      listEl.innerHTML = '';
+      ITEMS.forEach(function (it) {
+        if (cat && it[0] !== cat) return;
+        if (q && it[1].toLowerCase().indexOf(q) === -1 && it[2].toLowerCase().indexOf(q) === -1 && it[0].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'cs-card',
+          title: 'Click to copy',
+          onclick: function () { Taste.copy(it[1]); }
+        }, [
+          el('span', { class: 'cs-tag', text: it[0] }),
+          el('code', { class: 'cs-cmd', text: it[1] }),
+          el('span', { class: 'cs-desc', text: it[2] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    Taste.on(catEl, 'change', render);
+    render();
+  };
+</script>

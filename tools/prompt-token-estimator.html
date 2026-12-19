@@ -1,0 +1,113 @@
+<!-- =========================================================================
+     Project Taste — tools/prompt-token-estimator.html
+     Estimate LLM token counts, context window usage, and input cost.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-calculator"></i></div>
+  <div class="tool-header-text">
+    <h1>Prompt Token Estimator</h1>
+    <p>Estimate token counts, context window utilization, and input API cost locally.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="pte-model" style="margin:0 var(--sp-1) 0 0">Model Profile</label>
+    <select id="pte-model" class="select-taste" style="width:auto">
+      <option value="128000|2.50" selected>GPT-4o (128K ctx · ~$2.50/1M)</option>
+      <option value="200000|3.00">Claude Sonnet (200K ctx · ~$3.00/1M)</option>
+      <option value="1000000|1.25">Gemini Pro (1M ctx · ~$1.25/1M)</option>
+      <option value="1000000|0.10">Gemini Flash (1M ctx · ~$0.10/1M)</option>
+    </select>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="pte-input">Prompt Text</label>
+    <textarea id="pte-input" class="textarea-taste" rows="10" placeholder="Paste your system + user prompt here…"></textarea>
+  </div>
+
+  <div class="stat-row" id="pte-stats"></div>
+
+  <div class="pte-bar-wrap">
+    <div class="pte-bar-head"><span>Context Window Fill</span><strong id="pte-pct">0.00%</strong></div>
+    <div class="pte-bar"><div id="pte-fill" class="pte-fill"></div></div>
+  </div>
+</div>
+
+<style>
+  .pte-bar-wrap { margin-top: var(--sp-3); display: grid; gap: 6px; }
+  .pte-bar-head { display: flex; justify-content: space-between; font-size: var(--fs-sm); color: var(--text-muted); }
+  .pte-bar { height: 10px; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border); overflow: hidden; }
+  .pte-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.2s ease; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['prompt-token-estimator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var modelEl = $('#pte-model', root);
+    var inputEl = $('#pte-input', root);
+    var statsEl = $('#pte-stats', root);
+    var pctEl = $('#pte-pct', root);
+    var fillEl = $('#pte-fill', root);
+
+    function estimateTokens(text) {
+      if (!text) return 0;
+      // BPE-like heuristic: split words, punctuation, and long chunks (~4 chars/token)
+      var pieces = text.match(/[A-Za-z]+|[0-9]+|[^\sA-Za-z0-9]|\s+/g) || [];
+      var total = 0;
+      for (var i = 0; i < pieces.length; i++) {
+        var p = pieces[i];
+        if (/^\s+$/.test(p)) total += p.length > 1 ? Math.ceil(p.length / 4) : 0;
+        else if (p.length <= 4) total += 1;
+        else total += Math.ceil(p.length / 4);
+      }
+      return Math.max(1, total);
+    }
+
+    function render() {
+      var text = inputEl.value;
+      var parts = modelEl.value.split('|');
+      var ctxLimit = Number(parts[0]);
+      var pricePerM = Number(parts[1]);
+
+      var tokens = text.trim() ? estimateTokens(text) : 0;
+      var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      var chars = text.length;
+      var cost = (tokens / 1e6) * pricePerM;
+      var pct = Math.min(100, (tokens / ctxLimit) * 100);
+
+      pctEl.textContent = pct.toFixed(3) + '% of ' + (ctxLimit / 1000) + 'K';
+      fillEl.style.width = Math.max(tokens ? 1 : 0, pct) + '%';
+
+      statsEl.innerHTML = '';
+      [
+        ['bi-cpu', '~' + tokens.toLocaleString() + ' tokens'],
+        ['bi-fonts', words.toLocaleString() + ' words'],
+        ['bi-type', chars.toLocaleString() + ' chars'],
+        ['bi-currency-dollar', '$' + cost.toFixed(5) + ' est. input']
+      ].forEach(function (it) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [el('i', { class: 'bi ' + it[0] }), el('strong', { text: it[1] })]));
+      });
+    }
+
+    Taste.on(inputEl, 'input', render);
+    Taste.on(modelEl, 'change', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') {
+        inputEl.value = 'Summarize the architecture of Project Taste in 3 bullet points, focusing on its hash router, local-first privacy model, and modular HTML fragment structure.';
+      } else if (btn.dataset.act === 'clear') {
+        inputEl.value = '';
+      }
+      render();
+    });
+    render();
+  };
+</script>

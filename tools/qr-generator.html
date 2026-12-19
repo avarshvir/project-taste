@@ -1,0 +1,116 @@
+<!-- =========================================================================
+     Project Taste — tools/qr-generator.html
+     QR Code generator with custom size, colors & PNG download.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-qr-code"></i></div>
+  <div class="tool-header-text">
+    <h1>QR Generator</h1>
+    <p>Generate customizable QR codes from URLs, text, Wi-Fi strings, or contact details.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label" for="qr-text">Text or URL</label>
+    <textarea id="qr-text" class="textarea-taste" rows="3" placeholder="https://github.com/avarshvir/project-taste"></textarea>
+  </div>
+
+  <div class="toolbar">
+    <label class="field-label" for="qr-size" style="margin:0 var(--sp-1) 0 0">Size (px)</label>
+    <input id="qr-size" class="input-taste" type="number" min="128" max="1024" step="32" value="256" style="width:92px">
+
+    <label class="field-label" for="qr-fg" style="margin:0 var(--sp-1) 0 var(--sp-2)">Dark</label>
+    <input id="qr-fg" type="color" value="#0f172a" style="width:38px;height:36px;cursor:pointer">
+
+    <label class="field-label" for="qr-bg" style="margin:0 var(--sp-1) 0 var(--sp-2)">Light</label>
+    <input id="qr-bg" type="color" value="#ffffff" style="width:38px;height:36px;cursor:pointer">
+
+    <label class="field-label" for="qr-ec" style="margin:0 var(--sp-1) 0 var(--sp-2)">ECC</label>
+    <select id="qr-ec" class="select-taste" style="width:auto">
+      <option value="L">L (7%)</option>
+      <option value="M" selected>M (15%)</option>
+      <option value="Q">Q (25%)</option>
+      <option value="H">H (30%)</option>
+    </select>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="generate"><i class="bi bi-qr-code"></i> Generate</button>
+    <button class="btn-taste btn-taste-success" data-act="download"><i class="bi bi-download"></i> Download PNG</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+
+  <div id="qr-stage" class="qr-stage"><canvas id="qr-canvas"></canvas></div>
+</div>
+
+<style>
+  .qr-stage {
+    min-height: 280px;
+    display: grid;
+    place-items: center;
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['qr-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var textEl = $('#qr-text', root);
+    var sizeEl = $('#qr-size', root);
+    var fgEl = $('#qr-fg', root);
+    var bgEl = $('#qr-bg', root);
+    var ecEl = $('#qr-ec', root);
+    var canvasEl = $('#qr-canvas', root);
+
+    function ensureQrLib() {
+      if (window.QRCode && window.QRCode.toCanvas) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
+        s.onload = resolve;
+        s.onerror = function () { reject(new Error('Could not load QR library. Check internet connection.')); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function render() {
+      var val = textEl.value.trim();
+      if (!val) { Taste.toast('Enter text or URL first', 'info'); return; }
+      try {
+        await ensureQrLib();
+        await window.QRCode.toCanvas(canvasEl, val, {
+          width: Math.min(1024, Math.max(128, parseInt(sizeEl.value, 10) || 256)),
+          margin: 2,
+          errorCorrectionLevel: ecEl.value,
+          color: { dark: fgEl.value, light: bgEl.value }
+        });
+      } catch (err) {
+        Taste.toast(err.message, 'error');
+      }
+    }
+
+    var actions = {
+      generate: render,
+      download: function () {
+        canvasEl.toBlob(function (b) {
+          b ? Taste.download('qrcode.png', b, 'image/png') : Taste.toast('Generate a QR code first', 'info');
+        });
+      },
+      sample: function () { textEl.value = 'https://github.com/avarshvir/project-taste'; render(); }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+    Taste.on(root, 'change', 'input, select', render);
+
+    textEl.value = 'https://github.com/avarshvir/project-taste';
+    render();
+  };
+</script>

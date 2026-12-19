@@ -1,0 +1,74 @@
+<!-- =========================================================================
+     Project Taste — tools/user-agent-analyzer.html
+     Break down browser, engine, OS, and device type from a User-Agent string.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-window"></i></div>
+  <div class="tool-header-text">
+    <h1>User Agent Analyzer</h1>
+    <p>Inspect browser, rendering engine, operating system, and device type from any User-Agent.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label" for="ua-in">User-Agent String</label>
+    <textarea id="ua-in" class="textarea-taste" rows="3" spellcheck="false"></textarea>
+  </div>
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="mine"><i class="bi bi-laptop"></i> Use My Browser UA</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-braces"></i> Copy JSON</button>
+  </div>
+  <pre id="ua-out" class="code-output"></pre>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['user-agent-analyzer'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#ua-in', root);
+    var outEl = $('#ua-out', root);
+
+    function analyze(ua) {
+      var browser = 'Unknown', version = '', engine = 'Unknown', os = 'Unknown';
+      var m;
+      if ((m = ua.match(/Edg\/([\d.]+)/))) { browser = 'Microsoft Edge'; version = m[1]; }
+      else if ((m = ua.match(/OPR\/([\d.]+)/))) { browser = 'Opera'; version = m[1]; }
+      else if ((m = ua.match(/Firefox\/([\d.]+)/))) { browser = 'Firefox'; version = m[1]; }
+      else if ((m = ua.match(/Chrome\/([\d.]+)/))) { browser = 'Chrome'; version = m[1]; }
+      else if ((m = ua.match(/Version\/([\d.]+).*Safari/))) { browser = 'Safari'; version = m[1]; }
+
+      if (/Gecko\//.test(ua) && /Firefox/.test(ua)) engine = 'Gecko';
+      else if (/AppleWebKit\//.test(ua)) engine = /Chrome|Edg|OPR/.test(ua) ? 'Blink' : 'WebKit';
+
+      if (/Windows NT 10\.0/.test(ua)) os = 'Windows 10/11';
+      else if (/Mac OS X ([\d_]+)/.test(ua)) os = 'macOS ' + RegExp.$1.replace(/_/g, '.');
+      else if (/Android ([\d.]+)/.test(ua)) os = 'Android ' + RegExp.$1;
+      else if (/iPhone OS ([\d_]+)/.test(ua)) os = 'iOS ' + RegExp.$1.replace(/_/g, '.');
+      else if (/Linux/.test(ua)) os = 'Linux';
+
+      var device = /Mobile|iPhone|Android.*Mobile/.test(ua) ? 'Mobile' : (/iPad|Tablet/.test(ua) ? 'Tablet' : 'Desktop');
+      var isBot = /bot|crawl|spider|slurp|curl|wget/i.test(ua);
+
+      return { browser: browser, version: version || '—', engine: engine, os: os, device: device, isBot: isBot };
+    }
+
+    function run() {
+      var ua = inEl.value.trim();
+      outEl.textContent = ua ? JSON.stringify(analyze(ua), null, 2) : '';
+    }
+
+    Taste.on(inEl, 'input', run);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'mine') { inEl.value = navigator.userAgent; run(); }
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+    });
+
+    inEl.value = navigator.userAgent;
+    run();
+  };
+</script>

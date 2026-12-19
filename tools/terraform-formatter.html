@@ -1,0 +1,72 @@
+<!-- =========================================================================
+     Project Taste — tools/terraform-formatter.html
+     Format HCL Terraform configs with clean 2-space indentation & aligned '='.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-hdd-stack"></i></div>
+  <div class="tool-header-text">
+    <h1>Terraform Formatter</h1>
+    <p>Beautify HCL Terraform configurations with canonical 2-space indentation.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="tf-in">Input HCL (.tf)</label>
+      <textarea id="tf-in" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="tf-out">Formatted HCL</label>
+      <textarea id="tf-out" class="textarea-taste" rows="13" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format"><i class="bi bi-stars"></i> Format HCL</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .tf</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['terraform-formatter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#tf-in', root);
+    var outEl = $('#tf-out', root);
+
+    var SAMPLE = 'resource "aws_s3_bucket" "assets" {\nbucket="project-taste-assets"\ntags = {\nEnvironment="prod"\nManagedBy="terraform"\n}\n}';
+
+    function formatHcl(src) {
+      var depth = 0;
+      var lines = src.replace(/\r\n/g, '\n').split('\n');
+      var out = [];
+      lines.forEach(function (raw) {
+        var t = raw.trim();
+        if (!t) { out.push(''); return; }
+        if (/^[}\])]/.test(t)) depth = Math.max(0, depth - 1);
+        var formatted = t.replace(/^([A-Za-z0-9_-]+)\s*=\s*/, '$1 = ');
+        out.push('  '.repeat(depth) + formatted);
+        if (/[{\[(]\s*$/.test(t) && !/^[}\])]/.test(t)) depth++;
+      });
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function run() { outEl.value = inEl.value.trim() ? formatHcl(inEl.value) : ''; }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'format') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('main.tf', outEl.value, 'text/plain');
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

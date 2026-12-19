@@ -1,0 +1,70 @@
+<!-- =========================================================================
+     Project Taste — tools/nginx-config-formatter.html
+     Beautify nginx.conf configuration blocks with clean indentation.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-server"></i></div>
+  <div class="tool-header-text">
+    <h1>Nginx Config Formatter</h1>
+    <p>Indent and clean up Nginx server, location, and upstream blocks.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="ngx-in">Input nginx.conf</label>
+      <textarea id="ngx-in" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="ngx-out">Formatted nginx.conf</label>
+      <textarea id="ngx-out" class="textarea-taste" rows="13" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format"><i class="bi bi-stars"></i> Format</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['nginx-config-formatter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#ngx-in', root);
+    var outEl = $('#ngx-out', root);
+
+    var SAMPLE = 'server {\nlisten 80;\nserver_name example.com;\nlocation / {\nproxy_pass http://127.0.0.1:8000;\nproxy_set_header Host $host;\n}\n}';
+
+    function formatNginx(src) {
+      var depth = 0;
+      var out = [];
+      src.replace(/\r\n/g, '\n').split('\n').forEach(function (raw) {
+        var t = raw.trim();
+        if (!t) { out.push(''); return; }
+        if (t.charAt(0) === '}') depth = Math.max(0, depth - 1);
+        out.push('    '.repeat(depth) + t.replace(/\s+\{$/, ' {'));
+        if (t.endsWith('{')) depth++;
+      });
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function run() { outEl.value = inEl.value.trim() ? formatNginx(inEl.value) : ''; }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'format') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('nginx.conf', outEl.value, 'text/plain');
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

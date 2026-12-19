@@ -1,0 +1,108 @@
+<!-- =========================================================================
+     Project Taste — tools/time-zone-converter.html
+     Convert a date & time across global IANA time zones using Intl API.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-globe"></i></div>
+  <div class="tool-header-text">
+    <h1>Time Zone Converter</h1>
+    <p>Compare and convert any date and time across major world time zones instantly.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="tz-dt" style="margin:0 var(--sp-1) 0 0">Date &amp; Time</label>
+    <input id="tz-dt" class="input-taste" type="datetime-local" style="width:auto">
+    <button class="btn-taste btn-taste-primary" data-act="now"><i class="bi bi-clock"></i> Now</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy All</button>
+  </div>
+
+  <div id="tz-grid" class="tz-grid"></div>
+</div>
+
+<style>
+  .tz-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+  }
+  .tz-card {
+    padding: var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: grid;
+    gap: 4px;
+  }
+  .tz-city { font-weight: var(--fw-semibold); color: var(--text); font-size: var(--fs-sm); }
+  .tz-time { font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--accent); }
+  .tz-zone { font-size: var(--fs-xs); color: var(--text-muted); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['time-zone-converter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var dtEl = $('#tz-dt', root);
+    var gridEl = $('#tz-grid', root);
+
+    var ZONES = [
+      ['UTC', 'UTC'],
+      ['Bengaluru / India (IST)', 'Asia/Kolkata'],
+      ['London (GMT/BST)', 'Europe/London'],
+      ['Berlin / CET', 'Europe/Berlin'],
+      ['New York (ET)', 'America/New_York'],
+      ['San Francisco (PT)', 'America/Los_Angeles'],
+      ['Dubai (GST)', 'Asia/Dubai'],
+      ['Singapore (SGT)', 'Asia/Singapore'],
+      ['Tokyo (JST)', 'Asia/Tokyo'],
+      ['Sydney (AEST)', 'Australia/Sydney']
+    ];
+
+    var lastText = '';
+
+    function setNow() {
+      var d = new Date();
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      dtEl.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      render();
+    }
+
+    function render() {
+      var d = dtEl.value ? new Date(dtEl.value) : new Date();
+      if (isNaN(d.getTime())) return;
+      gridEl.innerHTML = '';
+      var lines = [];
+
+      ZONES.forEach(function (z) {
+        var fmt = new Intl.DateTimeFormat('en-GB', {
+          timeZone: z[1],
+          year: 'numeric', month: 'short', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hour12: false, timeZoneName: 'short'
+        }).format(d);
+        lines.push(z[0] + ': ' + fmt);
+        gridEl.appendChild(el('div', { class: 'tz-card' }, [
+          el('span', { class: 'tz-city', text: z[0] }),
+          el('span', { class: 'tz-time', text: fmt }),
+          el('span', { class: 'tz-zone', text: z[1] })
+        ]));
+      });
+      lastText = lines.join('\n');
+    }
+
+    Taste.on(dtEl, 'input', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'now') setNow();
+      else if (btn.dataset.act === 'copy') Taste.copy(lastText);
+    });
+    setNow();
+  };
+</script>

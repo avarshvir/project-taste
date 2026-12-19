@@ -1,0 +1,261 @@
+<!-- =========================================================================
+     Project Taste — tools/markdown-preview.html
+     Live Markdown editor & previewer with GFM support.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-markdown"></i></div>
+  <div class="tool-header-text">
+    <h1>Markdown Preview</h1>
+    <p>Write Markdown on the left and preview rendered HTML live on the right.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copyhtml"><i class="bi bi-code-slash"></i> Copy HTML</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copymd"><i class="bi bi-clipboard-check"></i> Copy MD</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download HTML</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="mp-input">Markdown <span class="field-hint">Drop a .md file here</span></label>
+      <textarea id="mp-input" class="textarea-taste" rows="16" placeholder="# Hello World" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Live Preview</label>
+      <div id="mp-preview" class="mp-preview"></div>
+    </div>
+  </div>
+
+  <div class="stat-row" id="mp-stats"></div>
+</div>
+
+<style>
+  .mp-preview {
+    min-height: 360px;
+    max-height: 520px;
+    overflow-y: auto;
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .mp-preview h1, .mp-preview h2, .mp-preview h3 { margin: 0.75em 0 0.4em; line-height: 1.3; }
+  .mp-preview h1 { font-size: 1.6rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .mp-preview h2 { font-size: 1.3rem; }
+  .mp-preview p { margin: 0 0 0.8em; }
+  .mp-preview code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--bg-subtle);
+  }
+  .mp-preview pre {
+    padding: var(--sp-3);
+    border-radius: var(--radius-md);
+    background: var(--code-bg);
+    color: var(--code-text);
+    overflow-x: auto;
+  }
+  .mp-preview pre code { background: transparent; padding: 0; }
+  .mp-preview blockquote {
+    margin: 0.8em 0;
+    padding: 0.4em 1em;
+    border-left: 3px solid var(--accent);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+  }
+  .mp-preview table { width: 100%; border-collapse: collapse; margin: 0.8em 0; }
+  .mp-preview th, .mp-preview td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  .mp-preview th { background: var(--bg-subtle); }
+  .mp-preview ul, .mp-preview ol { padding-left: 1.5em; margin: 0 0 0.8em; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['markdown-preview'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var inputEl = $('#mp-input', root);
+    var previewEl = $('#mp-preview', root);
+    var statsEl = $('#mp-stats', root);
+    var SAVE_KEY = 'tool:markdown-preview:text';
+    var lastHtml = '';
+
+    var SAMPLE = [
+      '# Project Taste',
+      '',
+      'A **fast**, *local-first* developer toolbox.',
+      '',
+      '## Features',
+      '- Zero backend required',
+      '- Works offline with `localStorage`',
+      '- Supports **GFM tables**, ~~strikethrough~~, and code blocks',
+      '',
+      '> Privacy first: your data never leaves your browser.',
+      '',
+      '```js',
+      'const greet = (name) => `Hello, ${name}!`;',
+      'console.log(greet("Developer"));',
+      '```',
+      '',
+      '| Tool | Category | Status |',
+      '| --- | --- | --- |',
+      '| Markdown Preview | Markdown | Ready |',
+      '| Regex Tester | Regex | Ready |'
+    ].join('\n');
+
+    function inlineMd(s) {
+      return Taste.escapeHtml(s)
+        .replace(/`([^`]+)`/g, '\x3ccode\x3e$1\x3c/code\x3e')
+        .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '\x3cimg src="$2" alt="$1" style="max-width:100%"\x3e')
+        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '\x3ca href="$2" target="_blank" rel="noopener"\x3e$1\x3c/a\x3e')
+        .replace(/\*\*([^*]+)\*\*/g, '\x3cstrong\x3e$1\x3c/strong\x3e')
+        .replace(/__([^_]+)__/g, '\x3cstrong\x3e$1\x3c/strong\x3e')
+        .replace(/\*([^*]+)\*/g, '\x3cem\x3e$1\x3c/em\x3e')
+        .replace(/~~([^~]+)~~/g, '\x3cdel\x3e$1\x3c/del\x3e');
+    }
+
+    function mdToHtml(md) {
+      var lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+      var out = [];
+      var i = 0;
+      while (i < lines.length) {
+        var line = lines[i];
+
+        // Fenced code block
+        if (/^```/.test(line.trim())) {
+          var lang = line.trim().slice(3).trim();
+          var code = [];
+          i++;
+          while (i < lines.length && !/^```/.test(lines[i].trim())) {
+            code.push(lines[i]);
+            i++;
+          }
+          i++;
+          out.push('\x3cpre\x3e\x3ccode' + (lang ? ' class="language-' + Taste.escapeHtml(lang) + '"' : '') + '\x3e' + Taste.escapeHtml(code.join('\n')) + '\x3c/code\x3e\x3c/pre\x3e');
+          continue;
+        }
+
+        // Blank line
+        if (!line.trim()) { i++; continue; }
+
+        // Heading
+        var hm = line.match(/^(#{1,6})\s+(.*)$/);
+        if (hm) {
+          var lvl = hm[1].length;
+          out.push('\x3ch' + lvl + '\x3e' + inlineMd(hm[2]) + '\x3c/h' + lvl + '\x3e');
+          i++; continue;
+        }
+
+        // Horizontal rule
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
+          out.push('\x3chr\x3e');
+          i++; continue;
+        }
+
+        // Table
+        if (line.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+          var headers = line.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return '\x3cth\x3e' + inlineMd(c.trim()) + '\x3c/th\x3e'; }).join('');
+          i += 2;
+          var rows = [];
+          while (i < lines.length && lines[i].indexOf('|') !== -1 && lines[i].trim()) {
+            var cells = lines[i].trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return '\x3ctd\x3e' + inlineMd(c.trim()) + '\x3c/td\x3e'; }).join('');
+            rows.push('\x3ctr\x3e' + cells + '\x3c/tr\x3e');
+            i++;
+          }
+          out.push('\x3ctable\x3e\x3cthead\x3e\x3ctr\x3e' + headers + '\x3c/tr\x3e\x3c/thead\x3e\x3ctbody\x3e' + rows.join('') + '\x3c/tbody\x3e\x3c/table\x3e');
+          continue;
+        }
+
+        // Blockquote
+        if (/^>\s?/.test(line)) {
+          var bq = [];
+          while (i < lines.length && /^>\s?/.test(lines[i])) {
+            bq.push(inlineMd(lines[i].replace(/^>\s?/, '')));
+            i++;
+          }
+          out.push('\x3cblockquote\x3e' + bq.join('\x3cbr\x3e') + '\x3c/blockquote\x3e');
+          continue;
+        }
+
+        // Unordered list
+        if (/^\s*[-*+]\s+/.test(line)) {
+          var ul = [];
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+            ul.push('\x3cli\x3e' + inlineMd(lines[i].replace(/^\s*[-*+]\s+/, '')) + '\x3c/li\x3e');
+            i++;
+          }
+          out.push('\x3cul\x3e' + ul.join('') + '\x3c/ul\x3e');
+          continue;
+        }
+
+        // Ordered list
+        if (/^\s*\d+\.\s+/.test(line)) {
+          var ol = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            ol.push('\x3cli\x3e' + inlineMd(lines[i].replace(/^\s*\d+\.\s+/, '')) + '\x3c/li\x3e');
+            i++;
+          }
+          out.push('\x3col\x3e' + ol.join('') + '\x3c/ol\x3e');
+          continue;
+        }
+
+        // Paragraph
+        var para = [];
+        while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|>\s?|\s*[-*+]\s+|\s*\d+\.\s+)/.test(lines[i])) {
+          para.push(inlineMd(lines[i]));
+          i++;
+        }
+        out.push('\x3cp\x3e' + para.join('\x3cbr\x3e') + '\x3c/p\x3e');
+      }
+      return out.join('\n');
+    }
+
+    function render() {
+      var text = inputEl.value;
+      lastHtml = mdToHtml(text);
+      previewEl.innerHTML = lastHtml || '\x3cp style="color:var(--text-subtle)"\x3ePreview appears here…\x3c/p\x3e';
+      var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      statsEl.innerHTML = '';
+      [
+        ['bi-fonts', words + ' words'],
+        ['bi-type', text.length + ' chars'],
+        ['bi-clock', Math.max(1, Math.ceil(words / 200)) + ' min read']
+      ].forEach(function (s) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [el('i', { class: 'bi ' + s[0] }), el('strong', { text: s[1] })]));
+      });
+      Taste.store.set(SAVE_KEY, text);
+    }
+
+    var actions = {
+      copyhtml: function () { Taste.copy(lastHtml); },
+      copymd: function () { Taste.copy(inputEl.value); },
+      download: function () {
+        lastHtml ? Taste.download('preview.html', lastHtml, 'text/html') : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; render(); },
+      clear: function () { inputEl.value = ''; Taste.store.remove(SAVE_KEY); render(); }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+    Taste.on(inputEl, 'input', Taste.debounce(render, 120));
+    Taste.dropzone(inputEl, function (txt) { inputEl.value = txt; render(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    inputEl.value = saved !== null ? saved : SAMPLE;
+    render();
+  };
+</script>

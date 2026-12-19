@@ -1,0 +1,87 @@
+<!-- =========================================================================
+     Project Taste — tools/api-response-viewer.html
+     Pretty-print, filter keys, and inspect JSON API responses.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-braces"></i></div>
+  <div class="tool-header-text">
+    <h1>API Response Viewer</h1>
+    <p>Inspect, search, and pretty-print JSON API payloads with structure metrics.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="arv-filter" class="input-taste" type="search" placeholder="Filter lines by key or value…" style="max-width:280px">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Pretty</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="arv-in">Raw API Response</label>
+      <textarea id="arv-in" class="textarea-taste" rows="14" placeholder="Paste JSON API response…" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Formatted Inspector</label>
+      <pre id="arv-out" class="code-output" style="min-height:310px"></pre>
+    </div>
+  </div>
+  <div class="stat-row" id="arv-stats"></div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['api-response-viewer'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var filterEl = $('#arv-filter', root);
+    var inEl = $('#arv-in', root);
+    var outEl = $('#arv-out', root);
+    var statsEl = $('#arv-stats', root);
+    var pretty = '';
+
+    var SAMPLE = '{"status":"ok","meta":{"total":2,"latencyMs":42},"data":[{"id":1,"name":"JSON Formatter","ready":true},{"id":2,"name":"API Response Viewer","ready":true}]}';
+
+    function render() {
+      var raw = inEl.value.trim();
+      statsEl.innerHTML = '';
+      if (!raw) { outEl.textContent = ''; pretty = ''; return; }
+      try {
+        var obj = JSON.parse(raw);
+        pretty = JSON.stringify(obj, null, 2);
+        var q = filterEl.value.trim().toLowerCase();
+        outEl.textContent = q
+          ? pretty.split('\n').filter(function (l) { return l.toLowerCase().indexOf(q) !== -1; }).join('\n') || 'No matching lines.'
+          : pretty;
+
+        var topKeys = Array.isArray(obj) ? obj.length + ' items' : Object.keys(obj).length + ' top keys';
+        [
+          ['bi-check-circle', 'Valid JSON'],
+          ['bi-diagram-3', topKeys],
+          ['bi-hdd', Taste.bytes(new Blob([raw]).size)]
+        ].forEach(function (it) {
+          statsEl.appendChild(el('span', { class: 'stat-chip' }, [el('i', { class: 'bi ' + it[0] }), el('strong', { text: it[1] })]));
+        });
+      } catch (err) {
+        outEl.textContent = 'Invalid JSON: ' + err.message;
+        pretty = '';
+      }
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(render, 150));
+    Taste.on(filterEl, 'input', Taste.debounce(render, 120));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(pretty);
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; render(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; filterEl.value = ''; render(); }
+    });
+    inEl.value = SAMPLE;
+    render();
+  };
+</script>

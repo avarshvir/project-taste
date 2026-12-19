@@ -1,0 +1,99 @@
+<!-- =========================================================================
+     Project Taste — tools/ipv6-helper.html
+     Validate, expand, compress, and classify IPv6 addresses.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-hdd-network"></i></div>
+  <div class="tool-header-text">
+    <h1>IPv6 Helper</h1>
+    <p>Validate IPv6 addresses, expand to full 32-hex notation, or compress to canonical form.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="v6-in" class="input-taste" type="text" value="2001:db8:0:0:1::1"
+      placeholder="e.g. 2001:db8::1 or fe80::1" style="font-family:var(--font-mono);flex:1">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Result</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+  <pre id="v6-out" class="code-output"></pre>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['ipv6-helper'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#v6-in', root);
+    var outEl = $('#v6-out', root);
+
+    function expandIpv6(addr) {
+      var s = addr.trim().toLowerCase();
+      if ((s.match(/::/g) || []).length > 1) return null;
+      var parts = s.split('::');
+      var left = parts[0] ? parts[0].split(':') : [];
+      var right = parts.length === 2 && parts[1] ? parts[1].split(':') : [];
+      var fill = parts.length === 2 ? 8 - (left.length + right.length) : 0;
+      if (fill < 0 || (parts.length === 1 && left.length !== 8)) return null;
+      var groups = left.concat(Array(fill).fill('0')).concat(right);
+      if (groups.length !== 8) return null;
+      for (var i = 0; i < 8; i++) {
+        if (!/^[0-9a-f]{1,4}$/.test(groups[i])) return null;
+        groups[i] = groups[i].padStart(4, '0');
+      }
+      return groups;
+    }
+
+    function compressIpv6(groups) {
+      var stripped = groups.map(function (g) { return g.replace(/^0+/, '') || '0'; });
+      var bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+      for (var i = 0; i < 8; i++) {
+        if (stripped[i] === '0') {
+          if (curStart === -1) curStart = i;
+          curLen++;
+          if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; }
+        } else { curStart = -1; curLen = 0; }
+      }
+      if (bestLen > 1) {
+        var pre = stripped.slice(0, bestStart).join(':');
+        var post = stripped.slice(bestStart + bestLen).join(':');
+        return pre + '::' + post;
+      }
+      return stripped.join(':');
+    }
+
+    function classify(expanded) {
+      if (expanded === '0000:0000:0000:0000:0000:0000:0000:0001') return 'Loopback (::1)';
+      if (expanded === '0000:0000:0000:0000:0000:0000:0000:0000') return 'Unspecified (::)';
+      if (expanded.indexOf('fe80:') === 0) return 'Link-Local Unicast (fe80::/10)';
+      if (/^f[cd]/.test(expanded)) return 'Unique Local Address (fc00::/7)';
+      if (expanded.indexOf('ff') === 0) return 'Multicast (ff00::/8)';
+      if (expanded.indexOf('2001:0db8:') === 0) return 'Documentation (2001:db8::/32)';
+      return 'Global Unicast';
+    }
+
+    function run() {
+      var groups = expandIpv6(inEl.value);
+      if (!groups) { outEl.textContent = 'Invalid IPv6 address.'; return; }
+      var expanded = groups.join(':');
+      var compressed = compressIpv6(groups);
+      outEl.textContent = [
+        'Valid:      Yes',
+        'Expanded:   ' + expanded,
+        'Compressed: ' + compressed,
+        'Type:       ' + classify(expanded)
+      ].join('\n');
+    }
+
+    Taste.on(inEl, 'input', run);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+      else if (btn.dataset.act === 'sample') { inEl.value = 'fe80:0000:0000:0000:0202:b3ff:fe1e:8329'; run(); }
+    });
+    run();
+  };
+</script>

@@ -1,0 +1,80 @@
+<!-- =========================================================================
+     Project Taste — tools/changelog-generator.html
+     Generate Keep-a-Changelog Markdown from Conventional Commit lines.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-list-stars"></i></div>
+  <div class="tool-header-text">
+    <h1>Changelog Generator</h1>
+    <p>Group raw commit messages into a structured Keep-a-Changelog Markdown release.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="clg-ver" class="input-taste" type="text" value="1.2.0" placeholder="Version" style="width:120px;font-family:var(--font-mono)">
+    <input id="clg-date" class="input-taste" type="date" style="width:auto">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Markdown</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download .md</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="clg-in">Commit Messages (one per line)</label>
+      <textarea id="clg-in" class="textarea-taste" rows="12" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="clg-out">Generated CHANGELOG.md</label>
+      <textarea id="clg-out" class="textarea-taste" rows="12" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['changelog-generator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var verEl = $('#clg-ver', root);
+    var dateEl = $('#clg-date', root);
+    var inEl = $('#clg-in', root);
+    var outEl = $('#clg-out', root);
+
+    dateEl.value = new Date().toISOString().slice(0, 10);
+    inEl.value = 'feat(web): add HTML and CSS formatters\nfeat(colors): add WCAG contrast checker\nfix(router): prevent FOUC on dark theme load\nperf(sidebar): debounce global search input\ndocs: update README tool catalog';
+
+    function render() {
+      var groups = { Added: [], Fixed: [], Changed: [], Docs: [], Other: [] };
+      inEl.value.split(/\r?\n/).forEach(function (line) {
+        var t = line.trim();
+        if (!t) return;
+        var m = t.match(/^([a-z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/i);
+        if (!m) { groups.Other.push('- ' + t); return; }
+        var type = m[1].toLowerCase();
+        var scope = m[2] ? '**' + m[2] + ':** ' : '';
+        var item = '- ' + scope + m[4];
+        if (type === 'feat') groups.Added.push(item);
+        else if (type === 'fix') groups.Fixed.push(item);
+        else if (type === 'docs') groups.Docs.push(item);
+        else if (type === 'refactor' || type === 'perf' || type === 'style') groups.Changed.push(item);
+        else groups.Other.push(item);
+      });
+
+      var out = ['## [' + (verEl.value.trim() || 'Unreleased') + '] - ' + (dateEl.value || '')];
+      Object.keys(groups).forEach(function (k) {
+        if (groups[k].length) out.push('', '### ' + k, groups[k].join('\n'));
+      });
+      outEl.value = out.join('\n').trim() + '\n';
+    }
+
+    Taste.on(root, 'input', 'input, textarea', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('CHANGELOG.md', outEl.value, 'text/markdown');
+    });
+    render();
+  };
+</script>

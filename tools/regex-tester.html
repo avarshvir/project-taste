@@ -1,0 +1,155 @@
+<!-- =========================================================================
+     Project Taste — tools/regex-tester.html
+     Live regular expression tester with match highlighting & capture groups.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-regex"></i></div>
+  <div class="tool-header-text">
+    <h1>Regex Tester</h1>
+    <p>Test JavaScript regular expressions with live match highlighting and capture group inspection.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="rx-pattern" class="input-taste" type="text" placeholder="Pattern (e.g. ([a-z]+)@([a-z.]+))"
+      style="font-family:var(--font-mono);flex:1" spellcheck="false">
+    <input id="rx-flags" class="input-taste" type="text" value="gi" maxlength="6"
+      style="width:76px;font-family:var(--font-mono)" placeholder="flags" spellcheck="false">
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div id="rx-status" class="rx-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="rx-text">Test String</label>
+      <textarea id="rx-text" class="textarea-taste" rows="10" placeholder="Enter text to test against…" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Highlighted Matches</label>
+      <div id="rx-highlight" class="code-output rx-highlight"></div>
+    </div>
+  </div>
+
+  <div class="stat-row" id="rx-stats"></div>
+  <div class="field">
+    <label class="field-label">Match Details &amp; Capture Groups</label>
+    <pre id="rx-matches" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .rx-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+  }
+  .rx-highlight { min-height: 224px; }
+  .rx-mark {
+    background: var(--accent-tint-2);
+    border-bottom: 2px solid var(--accent);
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['regex-tester'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var patEl = $('#rx-pattern', root);
+    var flagsEl = $('#rx-flags', root);
+    var statusEl = $('#rx-status', root);
+    var textEl = $('#rx-text', root);
+    var hiEl = $('#rx-highlight', root);
+    var statsEl = $('#rx-stats', root);
+    var matchesEl = $('#rx-matches', root);
+
+    function run() {
+      var pat = patEl.value;
+      var flags = flagsEl.value.replace(/[^gimsuy]/g, '');
+      var text = textEl.value;
+
+      if (!pat) {
+        statusEl.hidden = true;
+        hiEl.textContent = text;
+        matchesEl.textContent = 'Enter a regex pattern above.';
+        statsEl.innerHTML = '';
+        return;
+      }
+
+      var re;
+      try {
+        re = new RegExp(pat, flags);
+        statusEl.hidden = true;
+      } catch (err) {
+        statusEl.hidden = false;
+        statusEl.textContent = 'Regex Error: ' + err.message;
+        return;
+      }
+
+      var found = [];
+      var m;
+      if (re.global) {
+        while ((m = re.exec(text)) !== null) {
+          found.push({ index: m.index, text: m[0], groups: m.slice(1) });
+          if (m[0].length === 0) re.lastIndex++;
+          if (found.length > 500) break;
+        }
+      } else {
+        m = re.exec(text);
+        if (m) found.push({ index: m.index, text: m[0], groups: m.slice(1) });
+      }
+
+      var html = '';
+      var cursor = 0;
+      found.forEach(function (hit) {
+        html += Taste.escapeHtml(text.slice(cursor, hit.index));
+        html += '\x3cmark class="rx-mark"\x3e' + Taste.escapeHtml(hit.text) + '\x3c/mark\x3e';
+        cursor = hit.index + hit.text.length;
+      });
+      html += Taste.escapeHtml(text.slice(cursor));
+      hiEl.innerHTML = html || '—';
+
+      statsEl.innerHTML = '';
+      statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+        el('i', { class: 'bi bi-check2-circle' }),
+        el('strong', { text: found.length + ' match(es)' })
+      ]));
+
+      matchesEl.textContent = found.length
+        ? found.map(function (h, i) {
+            var grp = h.groups.length ? ' | groups: ' + JSON.stringify(h.groups) : '';
+            return '#' + (i + 1) + ' @' + h.index + ': ' + JSON.stringify(h.text) + grp;
+          }).join('\n')
+        : 'No matches found.';
+    }
+
+    Taste.on(root, 'input', 'input, textarea', Taste.debounce(run, 100));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'sample') {
+        patEl.value = '([a-z0-9._-]+)@([a-z0-9.-]+\\.[a-z]{2,})';
+        flagsEl.value = 'gi';
+        textEl.value = 'Contact alice@example.com or dev.team@project-taste.io for support.';
+      } else if (btn.dataset.act === 'clear') {
+        patEl.value = ''; textEl.value = '';
+      }
+      run();
+    });
+
+    patEl.value = '\\b[A-Z][a-z]+\\b';
+    textEl.value = 'Project Taste runs Fast and Locally in your Browser.';
+    run();
+  };
+</script>

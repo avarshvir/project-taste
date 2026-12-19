@@ -1,0 +1,117 @@
+<!-- =========================================================================
+     Project Taste — tools/plantuml-preview.html
+     Live PlantUML encoder & diagram previewer.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-diagram-3"></i></div>
+  <div class="tool-header-text">
+    <h1>PlantUML Preview</h1>
+    <p>Encode PlantUML source using deflate-raw + PlantUML Base64 and preview rendered SVG diagrams.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="pu-preset" style="margin:0 var(--sp-1) 0 0">Template</label>
+    <select id="pu-preset" class="select-taste" style="width:auto">
+      <option value="seq" selected>Sequence</option>
+      <option value="cls">Class Diagram</option>
+      <option value="act">Activity</option>
+    </select>
+    <button class="btn-taste btn-taste-primary" data-act="render"><i class="bi bi-play-fill"></i> Preview</button>
+    <button class="btn-taste btn-taste-success" data-act="copyurl"><i class="bi bi-link-45deg"></i> Copy SVG URL</button>
+    <button class="btn-taste btn-taste-ghost" data-act="copy"><i class="bi bi-clipboard"></i> Copy Code</button>
+  </div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="pu-input">PlantUML Source</label>
+      <textarea id="pu-input" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label">Rendered Preview <span class="field-hint">Rendered via plantuml.com</span></label>
+      <div class="pu-preview"><img id="pu-img" alt="PlantUML diagram"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .pu-preview {
+    min-height: 300px; padding: var(--sp-4);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: #ffffff; display: grid; place-items: center; overflow: auto;
+  }
+  .pu-preview img { max-width: 100%; }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['plantuml-preview'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var presetEl = $('#pu-preset', root);
+    var inputEl = $('#pu-input', root);
+    var imgEl = $('#pu-img', root);
+    var lastUrl = '';
+
+    var PRESETS = {
+      seq: '@startuml\nAlice -> Bob: Request\nBob --> Alice: Response\n@enduml',
+      cls: '@startuml\nclass Tool {\n  +String id\n  +String name\n  +init()\n}\n@enduml',
+      act: '@startuml\nstart\n:Paste PlantUML;\n:Encode Deflate;\n:Render SVG;\nstop\n@enduml'
+    };
+
+    var ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+
+    function encode64(bytes) {
+      var out = '';
+      for (var i = 0; i < bytes.length; i += 3) {
+        var b1 = bytes[i];
+        var b2 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+        var b3 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+        out += ALPHABET[(b1 >> 2) & 0x3F];
+        out += ALPHABET[((b1 & 0x3) << 4) | (b2 >> 4)];
+        out += ALPHABET[((b2 & 0xF) << 2) | (b3 >> 6)];
+        out += ALPHABET[b3 & 0x3F];
+      }
+      return out;
+    }
+
+    async function deflateRaw(str) {
+      var data = new TextEncoder().encode(str);
+      if (typeof CompressionStream === 'undefined') return null;
+      var cs = new CompressionStream('deflate-raw');
+      var w = cs.writable.getWriter();
+      w.write(data);
+      w.close();
+      var buf = await new Response(cs.readable).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
+    async function render() {
+      var code = inputEl.value.trim();
+      if (!code) return;
+      try {
+        var deflated = await deflateRaw(code);
+        var encoded = deflated ? encode64(deflated) : ('~h' + Array.from(new TextEncoder().encode(code)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''));
+        lastUrl = 'https://www.plantuml.com/plantuml/svg/' + encoded;
+        imgEl.src = lastUrl;
+      } catch (err) {
+        Taste.toast('Encoding failed: ' + err.message, 'error');
+      }
+    }
+
+    Taste.on(presetEl, 'change', function () { inputEl.value = PRESETS[presetEl.value] || PRESETS.seq; render(); });
+    Taste.on(inputEl, 'input', Taste.debounce(render, 450));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'render') render();
+      else if (btn.dataset.act === 'copyurl') Taste.copy(lastUrl);
+      else if (btn.dataset.act === 'copy') Taste.copy(inputEl.value);
+    });
+
+    inputEl.value = PRESETS.seq;
+    render();
+  };
+</script>

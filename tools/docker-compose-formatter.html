@@ -1,0 +1,63 @@
+<!-- =========================================================================
+     Project Taste — tools/docker-compose-formatter.html
+     Format, normalize indentation, and lint docker-compose.yml files.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-boxes"></i></div>
+  <div class="tool-header-text">
+    <h1>Docker Compose Formatter</h1>
+    <p>Normalize indentation, remove tabs, and lint docker-compose.yml files.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="dc-in">Input docker-compose.yml</label>
+      <textarea id="dc-in" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="dc-out">Formatted YAML</label>
+      <textarea id="dc-out" class="textarea-taste" rows="13" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format"><i class="bi bi-stars"></i> Format</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['docker-compose-formatter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#dc-in', root);
+    var outEl = $('#dc-out', root);
+
+    var SAMPLE = 'services:\n\tweb:\n\t\timage:   nginx:1.27-alpine  \n\t\tports:\n\t\t  - "8080:80"\n\tdb:\n\t\timage: postgres:16-alpine\n\t\tenvironment:\n\t\t  POSTGRES_PASSWORD: secret';
+
+    function run() {
+      var lines = inEl.value.replace(/\r\n/g, '\n').split('\n').map(function (l) {
+        var expanded = l.replace(/\t/g, '  ').replace(/[ \t]+$/, '');
+        return expanded.replace(/^(\s*[^#\s:]+):[ \t]{2,}/, '$1: ');
+      });
+      outEl.value = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'format') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('docker-compose.yml', outEl.value, 'text/yaml');
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

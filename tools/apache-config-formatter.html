@@ -1,0 +1,79 @@
+<!-- =========================================================================
+     Project Taste — tools/apache-config-formatter.html
+     Format Apache httpd.conf and .htaccess directive blocks.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-server"></i></div>
+  <div class="tool-header-text">
+    <h1>Apache Config Formatter</h1>
+    <p>Indent Apache VirtualHost, Directory, and IfModule configuration blocks cleanly.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="ap-in">Input Apache Config</label>
+      <textarea id="ap-in" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label class="field-label" for="ap-out">Formatted Config</label>
+      <textarea id="ap-out" class="textarea-taste" rows="13" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="format"><i class="bi bi-stars"></i> Format</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy</button>
+    <button class="btn-taste btn-taste-secondary" data-act="download"><i class="bi bi-download"></i> Download</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['apache-config-formatter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#ap-in', root);
+    var outEl = $('#ap-out', root);
+
+    var SAMPLE = [
+      '\x3cVirtualHost *:80\x3e',
+      'ServerName example.com',
+      'DocumentRoot /var/www/html',
+      '\x3cDirectory /var/www/html\x3e',
+      'AllowOverride All',
+      'Require all granted',
+      '\x3c/Directory\x3e',
+      '\x3c/VirtualHost\x3e'
+    ].join('\n');
+
+    function formatApache(src) {
+      var depth = 0;
+      var out = [];
+      src.replace(/\r\n/g, '\n').split('\n').forEach(function (raw) {
+        var t = raw.trim();
+        if (!t) { out.push(''); return; }
+        if (/^\x3c\//.test(t)) depth = Math.max(0, depth - 1);
+        out.push('  '.repeat(depth) + t);
+        if (/^\x3c[A-Za-z]/.test(t) && !/\/\x3e$/.test(t)) depth++;
+      });
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function run() { outEl.value = inEl.value.trim() ? formatApache(inEl.value) : ''; }
+
+    Taste.on(inEl, 'input', Taste.debounce(run, 150));
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'format') run();
+      else if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'download') Taste.download('httpd.conf', outEl.value, 'text/plain');
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; run(); }
+    });
+    inEl.value = SAMPLE;
+    run();
+  };
+</script>

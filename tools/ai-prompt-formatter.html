@@ -1,0 +1,110 @@
+<!-- =========================================================================
+     Project Taste — tools/ai-prompt-formatter.html
+     Structure & format clean LLM prompts (Markdown, XML tags, or JSON).
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-robot"></i></div>
+  <div class="tool-header-text">
+    <h1>AI Prompt Formatter</h1>
+    <p>Compose clear, structured LLM prompts with Role, Context, Task, Constraints, and Output Format.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="field-label" for="apf-style" style="margin:0 var(--sp-1) 0 0">Style</label>
+    <select id="apf-style" class="select-taste" style="width:auto">
+      <option value="xml" selected>XML Tags (&lt;role&gt;, &lt;task&gt;)</option>
+      <option value="md">Markdown Headings</option>
+      <option value="json">JSON Messages</option>
+    </select>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Prompt</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <div class="tool-split">
+    <div>
+      <div class="field"><label class="field-label" for="apf-role">Role / Persona</label><input id="apf-role" class="input-taste" placeholder="Senior Backend Engineer"></div>
+      <div class="field"><label class="field-label" for="apf-ctx">Context</label><textarea id="apf-ctx" class="textarea-taste" rows="3" placeholder="Background, stack, or input data…"></textarea></div>
+      <div class="field"><label class="field-label" for="apf-task">Task / Objective</label><textarea id="apf-task" class="textarea-taste" rows="3" placeholder="What should the model produce?"></textarea></div>
+      <div class="field"><label class="field-label" for="apf-rules">Constraints (one per line)</label><textarea id="apf-rules" class="textarea-taste" rows="3" placeholder="Be concise&#10;No external dependencies"></textarea></div>
+      <div class="field"><label class="field-label" for="apf-fmt">Output Format</label><input id="apf-fmt" class="input-taste" placeholder="JSON array / bullet list / code block"></div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="apf-out">Formatted Prompt</label>
+      <textarea id="apf-out" class="textarea-taste" rows="19" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['ai-prompt-formatter'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var styleEl = $('#apf-style', root);
+    var roleEl = $('#apf-role', root);
+    var ctxEl = $('#apf-ctx', root);
+    var taskEl = $('#apf-task', root);
+    var rulesEl = $('#apf-rules', root);
+    var fmtEl = $('#apf-fmt', root);
+    var outEl = $('#apf-out', root);
+
+    function render() {
+      var role = roleEl.value.trim();
+      var ctx = ctxEl.value.trim();
+      var task = taskEl.value.trim();
+      var rules = rulesEl.value.trim().split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      var fmt = fmtEl.value.trim();
+      var style = styleEl.value;
+
+      if (style === 'xml') {
+        var parts = [];
+        if (role) parts.push('\x3crole\x3e\n' + role + '\n\x3c/role\x3e');
+        if (ctx) parts.push('\x3ccontext\x3e\n' + ctx + '\n\x3c/context\x3e');
+        if (task) parts.push('\x3ctask\x3e\n' + task + '\n\x3c/task\x3e');
+        if (rules.length) parts.push('\x3cconstraints\x3e\n' + rules.map(function (r) { return '- ' + r; }).join('\n') + '\n\x3c/constraints\x3e');
+        if (fmt) parts.push('\x3coutput_format\x3e\n' + fmt + '\n\x3c/output_format\x3e');
+        outEl.value = parts.join('\n\n');
+      } else if (style === 'md') {
+        var md = [];
+        if (role) md.push('### Role\n' + role);
+        if (ctx) md.push('### Context\n' + ctx);
+        if (task) md.push('### Task\n' + task);
+        if (rules.length) md.push('### Constraints\n' + rules.map(function (r) { return '- ' + r; }).join('\n'));
+        if (fmt) md.push('### Output Format\n' + fmt);
+        outEl.value = md.join('\n\n');
+      } else {
+        var userParts = [ctx, task, rules.length ? 'Constraints:\n- ' + rules.join('\n- ') : '', fmt ? 'Output format: ' + fmt : ''].filter(Boolean).join('\n\n');
+        var msgs = [];
+        if (role) msgs.push({ role: 'system', content: role });
+        if (userParts) msgs.push({ role: 'user', content: userParts });
+        outEl.value = JSON.stringify({ messages: msgs }, null, 2);
+      }
+    }
+
+    function loadSample() {
+      roleEl.value = 'You are a principal software architect reviewing code for performance and security.';
+      ctxEl.value = 'We are building a zero-dependency vanilla JavaScript static web app.';
+      taskEl.value = 'Audit the router implementation and suggest up to 3 concrete improvements.';
+      rulesEl.value = 'Keep suggestions practical and concise\nAvoid recommending heavy frameworks\nInclude code snippets where helpful';
+      fmtEl.value = 'Numbered list with short code diffs';
+      render();
+    }
+
+    Taste.on(root, 'input', 'input, textarea, select', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.value);
+      else if (btn.dataset.act === 'sample') loadSample();
+      else if (btn.dataset.act === 'clear') {
+        roleEl.value = ''; ctxEl.value = ''; taskEl.value = ''; rulesEl.value = ''; fmtEl.value = ''; render();
+      }
+    });
+    loadSample();
+  };
+</script>

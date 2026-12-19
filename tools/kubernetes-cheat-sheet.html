@@ -1,0 +1,88 @@
+<!-- =========================================================================
+     Project Taste — tools/kubernetes-cheat-sheet.html
+     Searchable Kubernetes Cheat Sheet reference with click-to-copy commands.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-diagram-3"></i></div>
+  <div class="tool-header-text">
+    <h1>Kubernetes Cheat Sheet</h1>
+    <p>Handy kubectl commands for inspecting pods, deployments, logs, services, and rollouts.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <input id="cs-search" class="input-taste" type="search" placeholder="Filter commands or descriptions…" style="max-width:340px">
+    <select id="cs-cat" class="select-taste" style="width:auto"><option value="">All Sections</option></select>
+  </div>
+  <div id="cs-list" class="cs-grid"></div>
+</div>
+
+<style>
+  .cs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--sp-2); }
+  .cs-card {
+    padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--bg-subtle); display: grid; gap: 6px; cursor: pointer;
+  }
+  .cs-card:hover { border-color: var(--accent); }
+  .cs-cmd { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--accent); overflow-wrap: anywhere; }
+  .cs-desc { font-size: var(--fs-xs); color: var(--text-muted); }
+  .cs-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['kubernetes-cheat-sheet'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var searchEl = $('#cs-search', root);
+    var catEl = $('#cs-cat', root);
+    var listEl = $('#cs-list', root);
+
+    var ITEMS = [
+      ['Pods', 'kubectl get pods -A', 'List pods across all namespaces'],
+      ['Pods', 'kubectl describe pod <pod> -n <ns>', 'Show detailed events and status for a pod'],
+      ['Pods', 'kubectl logs -f <pod> -c <container>', 'Stream logs from a pod container'],
+      ['Pods', 'kubectl exec -it <pod> -- /bin/sh', 'Open an interactive shell inside a pod'],
+      ['Deployments', 'kubectl apply -f manifest.yaml', 'Apply or update resources from YAML'],
+      ['Deployments', 'kubectl rollout status deploy/<name>', 'Watch deployment rollout progress'],
+      ['Deployments', 'kubectl rollout undo deploy/<name>', 'Rollback deployment to previous revision'],
+      ['Deployments', 'kubectl scale deploy/<name> --replicas=3', 'Scale deployment replica count'],
+      ['Networking', 'kubectl port-forward svc/<svc> 8080:80', 'Forward a local port to a cluster service'],
+      ['Networking', 'kubectl get svc,ing -n <ns>', 'List services and ingresses in a namespace'],
+      ['Context', 'kubectl config get-contexts', 'List configured cluster contexts'],
+      ['Context', 'kubectl config use-context <ctx>', 'Switch active Kubernetes context'],
+      ['Debug', 'kubectl top pods --sort-by=memory', 'Show pod CPU & memory usage sorted by memory']
+    ];
+
+    var cats = [];
+    ITEMS.forEach(function (it) { if (cats.indexOf(it[0]) === -1) cats.push(it[0]); });
+    cats.forEach(function (c) { catEl.appendChild(el('option', { value: c, text: c })); });
+
+    function render() {
+      var q = searchEl.value.trim().toLowerCase();
+      var cat = catEl.value;
+      listEl.innerHTML = '';
+      ITEMS.forEach(function (it) {
+        if (cat && it[0] !== cat) return;
+        if (q && it[1].toLowerCase().indexOf(q) === -1 && it[2].toLowerCase().indexOf(q) === -1 && it[0].toLowerCase().indexOf(q) === -1) return;
+        listEl.appendChild(el('div', {
+          class: 'cs-card',
+          title: 'Click to copy',
+          onclick: function () { Taste.copy(it[1]); }
+        }, [
+          el('span', { class: 'cs-tag', text: it[0] }),
+          el('code', { class: 'cs-cmd', text: it[1] }),
+          el('span', { class: 'cs-desc', text: it[2] })
+        ]));
+      });
+    }
+
+    Taste.on(searchEl, 'input', Taste.debounce(render, 100));
+    Taste.on(catEl, 'change', render);
+    render();
+  };
+</script>

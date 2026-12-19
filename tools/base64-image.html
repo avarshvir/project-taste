@@ -1,0 +1,97 @@
+<!-- =========================================================================
+     Project Taste — tools/base64-image.html
+     Encode images to Base64 Data URIs and decode Data URIs back to images.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-file-image"></i></div>
+  <div class="tool-header-text">
+    <h1>Base64 Image</h1>
+    <p>Convert images into Base64 Data URIs, CSS snippets, or preview Base64 strings as images.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <label class="dropzone" for="b64i-file" id="b64i-drop">
+    <i class="bi bi-cloud-arrow-up"></i>
+    <span class="dropzone-title">Drop an image here or click to browse</span>
+    <span class="dropzone-sub">PNG, JPEG, WebP, SVG, GIF — processed 100% locally</span>
+    <input id="b64i-file" type="file" accept="image/*" hidden>
+  </label>
+
+  <div id="b64i-preview-wrap" class="file-preview" hidden>
+    <img id="b64i-img" alt="Preview">
+    <div id="b64i-meta" class="file-preview-meta"></div>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="b64i-output">Base64 Data URI <span class="field-hint">Or paste a data:image/... string to preview it</span></label>
+    <textarea id="b64i-output" class="textarea-taste" rows="8" placeholder="data:image/png;base64,…" spellcheck="false"></textarea>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Data URI</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copyimg"><i class="bi bi-code-slash"></i> Copy &lt;img&gt;</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copycss"><i class="bi bi-filetype-css"></i> Copy CSS</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['base64-image'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var fileEl = $('#b64i-file', root);
+    var dropEl = $('#b64i-drop', root);
+    var wrapEl = $('#b64i-preview-wrap', root);
+    var imgEl = $('#b64i-img', root);
+    var metaEl = $('#b64i-meta', root);
+    var outEl = $('#b64i-output', root);
+
+    function loadFile(file) {
+      if (!file || !file.type.startsWith('image/')) { Taste.toast('Please choose an image file', 'error'); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var uri = String(reader.result);
+        outEl.value = uri;
+        imgEl.src = uri;
+        wrapEl.hidden = false;
+        metaEl.innerHTML = '\x3cstrong\x3e' + Taste.escapeHtml(file.name) + '\x3c/strong\x3e\x3cbr\x3e' +
+          Taste.escapeHtml(file.type) + ' · ' + Taste.bytes(file.size) + ' · Base64: ' + Taste.bytes(uri.length);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    Taste.on(fileEl, 'change', function () { if (fileEl.files[0]) loadFile(fileEl.files[0]); });
+
+    ['dragenter', 'dragover'].forEach(function (t) {
+      dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.add('is-dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (t) {
+      dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.remove('is-dragover'); });
+    });
+    dropEl.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+
+    Taste.on(outEl, 'input', Taste.debounce(function () {
+      var val = outEl.value.trim();
+      if (val.indexOf('data:image/') === 0) {
+        imgEl.src = val;
+        wrapEl.hidden = false;
+        metaEl.textContent = 'Decoded Data URI (' + Taste.bytes(val.length) + ')';
+      }
+    }, 200));
+
+    var actions = {
+      copy: function () { Taste.copy(outEl.value); },
+      copyimg: function () { outEl.value ? Taste.copy('\x3cimg src="' + outEl.value.trim() + '" alt="" /\x3e') : Taste.toast('Nothing to copy', 'info'); },
+      copycss: function () { outEl.value ? Taste.copy('background-image: url("' + outEl.value.trim() + '");') : Taste.toast('Nothing to copy', 'info'); },
+      clear: function () { outEl.value = ''; wrapEl.hidden = true; imgEl.removeAttribute('src'); fileEl.value = ''; }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) { e.preventDefault(); if (actions[btn.dataset.act]) actions[btn.dataset.act](); });
+  };
+</script>

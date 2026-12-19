@@ -1,0 +1,111 @@
+<!-- =========================================================================
+     Project Taste — tools/kubernetes-yaml-validator.html
+     Lint & validate Kubernetes YAML manifests locally.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-check2-square"></i></div>
+  <div class="tool-header-text">
+    <h1>Kubernetes YAML Validator</h1>
+    <p>Check Kubernetes manifests for required fields, tab indentation errors, and best practices.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label" for="k8s-in">Kubernetes Manifest YAML <span class="field-hint">Supports multi-doc --- files</span></label>
+    <textarea id="k8s-in" class="textarea-taste" rows="13" spellcheck="false"></textarea>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="validate"><i class="bi bi-check2-square"></i> Validate</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+
+  <pre id="k8s-out" class="code-output"></pre>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['kubernetes-yaml-validator'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#k8s-in', root);
+    var outEl = $('#k8s-out', root);
+
+    var SAMPLE = [
+      'apiVersion: apps/v1',
+      'kind: Deployment',
+      'metadata:',
+      '  name: taste-web',
+      '  labels:',
+      '    app: taste-web',
+      'spec:',
+      '  replicas: 2',
+      '  selector:',
+      '    matchLabels:',
+      '      app: taste-web',
+      '  template:',
+      '    metadata:',
+      '      labels:',
+      '        app: taste-web',
+      '    spec:',
+      '      containers:',
+      '        - name: web',
+      '          image: nginx:1.27-alpine',
+      '          ports:',
+      '            - containerPort: 80'
+    ].join('\n');
+
+    function validate() {
+      var raw = inEl.value;
+      if (!raw.trim()) { outEl.textContent = 'Paste a Kubernetes YAML manifest to validate.'; return; }
+
+      var docs = raw.split(/^---\s*$/m).map(function (d) { return d.trim(); }).filter(Boolean);
+      var report = [];
+
+      docs.forEach(function (doc, idx) {
+        var errors = [];
+        var warns = [];
+        var lines = doc.split(/\r?\n/);
+
+        lines.forEach(function (l, li) {
+          if (/^\t+/.test(l)) errors.push('Line ' + (li + 1) + ': Tab indentation is invalid in YAML (use spaces).');
+        });
+
+        var apiM = doc.match(/^apiVersion:\s*(.+)$/m);
+        var kindM = doc.match(/^kind:\s*(.+)$/m);
+        if (!apiM) errors.push('Missing required top-level field: apiVersion');
+        if (!kindM) errors.push('Missing required top-level field: kind');
+        if (!/^metadata:/m.test(doc)) errors.push('Missing required top-level field: metadata');
+        else if (!/^\s+name:\s*\S+/m.test(doc)) errors.push('Missing metadata.name');
+
+        if (kindM && /Deployment|StatefulSet|DaemonSet|Pod/i.test(kindM[1])) {
+          if (!/image:\s*\S+/.test(doc)) errors.push('Container image field not found.');
+          if (/:latest\b/.test(doc)) warns.push('Avoid mutable ":latest" image tag in production.');
+          if (!/resources:/m.test(doc)) warns.push('Consider defining CPU/memory resources (requests & limits).');
+        }
+
+        report.push('=== Document #' + (idx + 1) + (kindM ? ' (' + kindM[1].trim() + ')' : '') + ' ===');
+        if (!errors.length) report.push('PASS: Required structure checks succeeded.');
+        errors.forEach(function (e) { report.push('ERROR: ' + e); });
+        warns.forEach(function (w) { report.push('WARN:  ' + w); });
+      });
+
+      outEl.textContent = report.join('\n');
+    }
+
+    Taste.on(inEl, 'input', Taste.debounce(validate, 200));
+    Taste.dropzone(inEl, function (t) { inEl.value = t; validate(); });
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'validate') validate();
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; validate(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; validate(); }
+    });
+    inEl.value = SAMPLE;
+    validate();
+  };
+</script>

@@ -1,0 +1,67 @@
+<!-- =========================================================================
+     Project Taste — tools/cookie-parser.html
+     Parse Cookie and Set-Cookie header strings into key/value JSON.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-cookie"></i></div>
+  <div class="tool-header-text">
+    <h1>Cookie Parser</h1>
+    <p>Parse browser Cookie or Set-Cookie headers into readable key-value pairs and attributes.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="field">
+    <label class="field-label" for="ck-in">Cookie / Set-Cookie String</label>
+    <textarea id="ck-in" class="textarea-taste" rows="4" spellcheck="false"></textarea>
+  </div>
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-braces"></i> Copy JSON</button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample"><i class="bi bi-magic"></i> Sample</button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear"><i class="bi bi-x-circle"></i> Clear</button>
+  </div>
+  <pre id="ck-out" class="code-output"></pre>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['cookie-parser'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var inEl = $('#ck-in', root);
+    var outEl = $('#ck-out', root);
+
+    var SAMPLE = 'session_id=abc123xyz; theme=dark; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax';
+
+    function parse() {
+      var raw = inEl.value.trim().replace(/^(Set-Cookie|Cookie):\s*/i, '');
+      if (!raw) { outEl.textContent = ''; return; }
+      var obj = {};
+      raw.split(';').forEach(function (part) {
+        var p = part.trim();
+        if (!p) return;
+        var eq = p.indexOf('=');
+        if (eq === -1) obj[p] = true;
+        else {
+          var k = p.slice(0, eq).trim();
+          var v = p.slice(eq + 1).trim();
+          try { v = decodeURIComponent(v); } catch (e) {}
+          obj[k] = v;
+        }
+      });
+      outEl.textContent = JSON.stringify(obj, null, 2);
+    }
+
+    Taste.on(inEl, 'input', parse);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+      else if (btn.dataset.act === 'sample') { inEl.value = SAMPLE; parse(); }
+      else if (btn.dataset.act === 'clear') { inEl.value = ''; parse(); }
+    });
+    inEl.value = SAMPLE;
+    parse();
+  };
+</script>

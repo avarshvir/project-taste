@@ -1,0 +1,90 @@
+<!-- =========================================================================
+     Project Taste — tools/conventional-commit-helper.html
+     Interactive Conventional Commits 1.0.0 builder & validator.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-check-circle"></i></div>
+  <div class="tool-header-text">
+    <h1>Conventional Commit Helper</h1>
+    <p>Build and validate Conventional Commits 1.0.0 messages with breaking-change support.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <select id="cc-type" class="select-taste" style="width:auto">
+      <option value="feat">feat — New feature</option>
+      <option value="fix">fix — Bug fix</option>
+      <option value="docs">docs — Documentation</option>
+      <option value="refactor">refactor — Code refactor</option>
+      <option value="perf">perf — Performance</option>
+      <option value="test">test — Tests</option>
+      <option value="ci">ci — CI/CD</option>
+      <option value="chore">chore — Maintenance</option>
+    </select>
+    <input id="cc-scope" class="input-taste" type="text" placeholder="scope" style="max-width:160px">
+    <label class="check-inline"><input type="checkbox" id="cc-breaking"> Breaking change (!)</label>
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="cc-desc">Description</label>
+    <input id="cc-desc" class="input-taste" type="text" value="migrate tool registry to v2 schema">
+  </div>
+
+  <div class="field">
+    <label class="field-label" for="cc-validate">Or Validate Existing Commit Message</label>
+    <input id="cc-validate" class="input-taste" type="text" placeholder="Paste any commit header to check spec compliance…" style="font-family:var(--font-mono)">
+  </div>
+
+  <div class="stat-row" id="cc-status"></div>
+  <pre id="cc-out" class="code-output"></pre>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Commit</button>
+    <button class="btn-taste btn-taste-secondary" data-act="copycmd"><i class="bi bi-terminal"></i> Copy git commit</button>
+  </div>
+</div>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['conventional-commit-helper'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var el = Taste.el;
+    var typeEl = $('#cc-type', root);
+    var scopeEl = $('#cc-scope', root);
+    var breakEl = $('#cc-breaking', root);
+    var descEl = $('#cc-desc', root);
+    var valEl = $('#cc-validate', root);
+    var statusEl = $('#cc-status', root);
+    var outEl = $('#cc-out', root);
+
+    var SPEC_RE = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?(!)?:\s+.+$/;
+
+    function render() {
+      var sc = scopeEl.value.trim();
+      var header = typeEl.value + (sc ? '(' + sc + ')' : '') + (breakEl.checked ? '!' : '') + ': ' + descEl.value.trim();
+      var full = breakEl.checked ? header + '\n\nBREAKING CHANGE: Describe migration steps here.' : header;
+      outEl.textContent = full;
+
+      var target = valEl.value.trim() || header;
+      var valid = SPEC_RE.test(target);
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('span', { class: 'stat-chip' }, [
+        el('i', { class: 'bi ' + (valid ? 'bi-check-circle-fill' : 'bi-x-circle-fill') }),
+        el('strong', { text: valid ? 'Valid Conventional Commit' : 'Does not match Conventional Commits 1.0.0' })
+      ]));
+    }
+
+    Taste.on(root, 'input', 'input, select', render);
+    Taste.on(root, 'change', 'input[type="checkbox"]', render);
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'copy') Taste.copy(outEl.textContent);
+      else if (btn.dataset.act === 'copycmd') Taste.copy('git commit -m ' + JSON.stringify(outEl.textContent.split('\n')[0]));
+    });
+    render();
+  };
+</script>

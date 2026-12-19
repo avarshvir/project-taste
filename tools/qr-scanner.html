@@ -1,0 +1,167 @@
+<!-- =========================================================================
+     Project Taste — tools/qr-scanner.html
+     Scan QR codes from uploaded images or live webcam.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-qr-code-scan"></i></div>
+  <div class="tool-header-text">
+    <h1>QR Scanner</h1>
+    <p>Decode QR codes from an uploaded image or your device camera directly in the browser.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <label class="dropzone" for="qrs-file" id="qrs-drop">
+    <i class="bi bi-qr-code-scan"></i>
+    <span class="dropzone-title">Drop a QR code image or click to upload</span>
+    <span class="dropzone-sub">Decoded 100% client-side</span>
+    <input id="qrs-file" type="file" accept="image/*" hidden>
+  </label>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-primary" data-act="camera"><i class="bi bi-camera-video"></i> Start Camera</button>
+    <button class="btn-taste btn-taste-ghost" data-act="stop" id="qrs-stop" hidden><i class="bi bi-stop-circle"></i> Stop Camera</button>
+    <button class="btn-taste btn-taste-success" data-act="copy"><i class="bi bi-clipboard-check"></i> Copy Result</button>
+  </div>
+
+  <video id="qrs-video" class="qrs-video" playsinline hidden></video>
+  <canvas id="qrs-canvas" hidden></canvas>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label" for="qrs-output">Decoded Content</label>
+    <textarea id="qrs-output" class="textarea-taste" rows="5" readonly placeholder="Decoded QR text or URL appears here…"></textarea>
+  </div>
+</div>
+
+<style>
+  .qrs-video {
+    width: 100%;
+    max-width: 420px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    display: block;
+    margin: var(--sp-3) auto;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['qr-scanner'] = function (root, tool, Taste) {
+    'use strict';
+    var $ = Taste.$;
+    var fileEl = $('#qrs-file', root);
+    var dropEl = $('#qrs-drop', root);
+    var videoEl = $('#qrs-video', root);
+    var stopBtn = $('#qrs-stop', root);
+    var canvasEl = $('#qrs-canvas', root);
+    var outputEl = $('#qrs-output', root);
+
+    var stream = null;
+    var rafId = null;
+
+    function ensureJsQr() {
+      if (window.jsQR) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+        s.onload = resolve;
+        s.onerror = function () { reject(new Error('Could not load jsQR decoder.')); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function decodeCanvas(w, h) {
+      if ('BarcodeDetector' in window) {
+        try {
+          var det = new window.BarcodeDetector({ formats: ['qr_code'] });
+          var codes = await det.detect(canvasEl);
+          if (codes.length) return codes[0].rawValue;
+        } catch (e) { /* fallback to jsQR */ }
+      }
+      await ensureJsQr();
+      var imgData = canvasEl.getContext('2d').getImageData(0, 0, w, h);
+      var hit = window.jsQR(imgData.data, w, h);
+      return hit ? hit.data : null;
+    }
+
+    function scanImageFile(file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = async function () {
+          canvasEl.width = img.width;
+          canvasEl.height = img.height;
+          canvasEl.getContext('2d').drawImage(img, 0, 0);
+          try {
+            var res = await decodeCanvas(img.width, img.height);
+            if (res) {
+              outputEl.value = res;
+              Taste.toast('QR code decoded!', 'success');
+            } else {
+              Taste.toast('No QR code found in image', 'error');
+            }
+          } catch (err) {
+            Taste.toast(err.message, 'error');
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function stopCamera() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      videoEl.hidden = true;
+      stopBtn.hidden = true;
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        Taste.toast('Camera access unavailable in this browser', 'error');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        videoEl.hidden = false;
+        stopBtn.hidden = false;
+        var tick = async function () {
+          if (!stream) return;
+          if (videoEl.readyState === videoEl.HAVE_ENOUGH_DATA) {
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            canvasEl.getContext('2d').drawImage(videoEl, 0, 0);
+            var res = await decodeCanvas(canvasEl.width, canvasEl.height);
+            if (res) {
+              outputEl.value = res;
+              Taste.toast('QR code scanned!', 'success');
+              stopCamera();
+              return;
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch (err) {
+        Taste.toast('Camera permission denied or unavailable', 'error');
+      }
+    }
+
+    Taste.on(fileEl, 'change', function () { if (fileEl.files[0]) scanImageFile(fileEl.files[0]); });
+    ['dragenter', 'dragover'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.add('is-dragover'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { dropEl.addEventListener(t, function (e) { e.preventDefault(); dropEl.classList.remove('is-dragover'); }); });
+    dropEl.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files[0]) scanImageFile(e.dataTransfer.files[0]); });
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'camera') startCamera();
+      else if (btn.dataset.act === 'stop') stopCamera();
+      else if (btn.dataset.act === 'copy') Taste.copy(outputEl.value);
+    });
+  };
+</script>
