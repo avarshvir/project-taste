@@ -1,0 +1,181 @@
+<!-- =========================================================================
+     Project Taste — tools/glassmorphism-generator.html
+     Frosted-glass CSS generator with backdrop-filter live preview.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-front"></i></div>
+  <div class="tool-header-text">
+    <h1>Glassmorphism Generator</h1>
+    <p>Craft frosted-glass cards with backdrop blur, tint opacity, saturation, and subtle borders.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="gl-stage">
+    <div id="gl-card" class="gl-card">
+      <strong>Frosted Glass</strong>
+      <span>backdrop-filter live preview</span>
+    </div>
+  </div>
+
+  <div class="gl-controls">
+    <div class="field">
+      <label class="field-label" for="gl-blur">Blur: <strong id="gl-blur-v">14px</strong></label>
+      <input id="gl-blur" type="range" min="0" max="40" value="14" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gl-alpha">Opacity: <strong id="gl-alpha-v">22%</strong></label>
+      <input id="gl-alpha" type="range" min="0" max="90" value="22" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gl-sat">Saturation: <strong id="gl-sat-v">160%</strong></label>
+      <input id="gl-sat" type="range" min="100" max="250" value="160" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gl-border">Border Opacity: <strong id="gl-border-v">32%</strong></label>
+      <input id="gl-border" type="range" min="0" max="100" value="32" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gl-radius">Border Radius: <strong id="gl-radius-v">16px</strong></label>
+      <input id="gl-radius" type="range" min="0" max="40" value="16" style="width:100%;accent-color:var(--accent)">
+    </div>
+    <div class="field">
+      <label class="field-label" for="gl-color">Tint Color</label>
+      <input id="gl-color" type="color" value="#ffffff" class="gl-color">
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy CSS
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="dark">Dark Glass</button>
+    <button class="btn-taste btn-taste-ghost" data-act="reset">
+      <i class="bi bi-arrow-counterclockwise"></i> Light Glass
+    </button>
+  </div>
+
+  <div class="field" style="margin-top:var(--sp-3)">
+    <label class="field-label">Generated CSS</label>
+    <pre id="gl-css" class="code-output"></pre>
+  </div>
+</div>
+
+<style>
+  .gl-stage {
+    min-height: 220px;
+    display: grid;
+    place-items: center;
+    padding: var(--sp-5);
+    margin-bottom: var(--sp-4);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(circle at 20% 25%, #38bdf8 0%, transparent 45%),
+      radial-gradient(circle at 80% 70%, #34d399 0%, transparent 45%),
+      linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  }
+  .gl-card {
+    width: min(320px, 100%);
+    padding: var(--sp-5);
+    color: #ffffff;
+    display: grid;
+    gap: 6px;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  }
+  .gl-card strong { font-size: var(--fs-lg); }
+  .gl-card span { font-size: var(--fs-sm); opacity: 0.9; }
+  .gl-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-3);
+  }
+  .gl-color {
+    width: 44px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['glassmorphism-generator'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var cardEl = $('#gl-card', root);
+    var blurEl = $('#gl-blur', root);
+    var alphaEl = $('#gl-alpha', root);
+    var satEl = $('#gl-sat', root);
+    var borderEl = $('#gl-border', root);
+    var radiusEl = $('#gl-radius', root);
+    var colorEl = $('#gl-color', root);
+    var cssEl = $('#gl-css', root);
+
+    function hexToRgba(hex, alpha) {
+      var n = parseInt(hex.slice(1), 16);
+      return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + Number(alpha.toFixed(2)) + ')';
+    }
+
+    function render() {
+      var blur = Number(blurEl.value);
+      var alpha = Number(alphaEl.value) / 100;
+      var sat = Number(satEl.value);
+      var borderAlpha = Number(borderEl.value) / 100;
+      var radius = Number(radiusEl.value);
+
+      $('#gl-blur-v', root).textContent = blur + 'px';
+      $('#gl-alpha-v', root).textContent = alphaEl.value + '%';
+      $('#gl-sat-v', root).textContent = sat + '%';
+      $('#gl-border-v', root).textContent = borderEl.value + '%';
+      $('#gl-radius-v', root).textContent = radius + 'px';
+
+      var bg = hexToRgba(colorEl.value, alpha);
+      var border = '1px solid ' + hexToRgba(colorEl.value, borderAlpha);
+      var filter = 'blur(' + blur + 'px) saturate(' + sat + '%)';
+
+      cardEl.style.background = bg;
+      cardEl.style.backdropFilter = filter;
+      cardEl.style.webkitBackdropFilter = filter;
+      cardEl.style.border = border;
+      cardEl.style.borderRadius = radius + 'px';
+
+      cssEl.textContent = [
+        '.glass-card {',
+        '  background: ' + bg + ';',
+        '  backdrop-filter: ' + filter + ';',
+        '  -webkit-backdrop-filter: ' + filter + ';',
+        '  border: ' + border + ';',
+        '  border-radius: ' + radius + 'px;',
+        '}'
+      ].join('\n');
+    }
+
+    var actions = {
+      copy: function () { Taste.copy(cssEl.textContent); },
+      dark: function () {
+        colorEl.value = '#0f172a'; alphaEl.value = 45; blurEl.value = 16; satEl.value = 150; borderEl.value = 25; radiusEl.value = 16;
+        render();
+      },
+      reset: function () {
+        colorEl.value = '#ffffff'; alphaEl.value = 22; blurEl.value = 14; satEl.value = 160; borderEl.value = 32; radiusEl.value = 16;
+        render();
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (actions[btn.dataset.act]) actions[btn.dataset.act]();
+    });
+
+    Taste.on(root, 'input', 'input', render);
+    render();
+  };
+</script>
