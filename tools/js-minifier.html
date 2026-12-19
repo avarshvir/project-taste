@@ -1,0 +1,275 @@
+<!-- =========================================================================
+     Project Taste — tools/js-minifier.html
+     Zero-dependency JavaScript minifier (whitespace & comment stripper).
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-arrows-collapse"></i></div>
+  <div class="tool-header-text">
+    <h1>JS Minifier</h1>
+    <p>Strip comments and redundant whitespace from JavaScript code safely in the browser.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="toolbar">
+    <label class="check-inline">
+      <input type="checkbox" id="jm-keep-license" checked>
+      Keep /*! license */ comments
+    </label>
+  </div>
+
+  <div id="jm-status" class="jm-status" hidden></div>
+
+  <div class="tool-split">
+    <div class="field">
+      <label class="field-label" for="jm-input">
+        Input JavaScript <span class="field-hint">Drop a .js file here</span>
+      </label>
+      <textarea id="jm-input" class="textarea-taste" rows="14"
+        placeholder="Paste JavaScript to minify…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="jm-output">Minified JavaScript</label>
+      <textarea id="jm-output" class="textarea-taste" rows="14"
+        placeholder="Minified JavaScript appears here…" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:var(--sp-3)">
+    <button class="btn-taste btn-taste-primary" data-act="minify">
+      <i class="bi bi-arrows-collapse"></i> Minify JS
+    </button>
+    <button class="btn-taste btn-taste-success" data-act="copy">
+      <i class="bi bi-clipboard-check"></i> Copy
+    </button>
+    <button class="btn-taste btn-taste-secondary" data-act="download">
+      <i class="bi bi-download"></i> Download
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="sample">
+      <i class="bi bi-magic"></i> Sample
+    </button>
+    <button class="btn-taste btn-taste-ghost" data-act="clear">
+      <i class="bi bi-x-circle"></i> Clear
+    </button>
+  </div>
+
+  <div class="stat-row" id="jm-stats"></div>
+</div>
+
+<style>
+  .jm-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .jm-status.err { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .jm-status.ok  { background: var(--badge-new-bg); color: var(--badge-new-text); }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['js-minifier'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var el = Taste.el;
+
+    var licenseEl = $('#jm-keep-license', root);
+    var statusEl = $('#jm-status', root);
+    var inputEl = $('#jm-input', root);
+    var outputEl = $('#jm-output', root);
+    var statsEl = $('#jm-stats', root);
+
+    var SAVE_KEY = 'tool:js-minifier:state';
+
+    var SAMPLE = [
+      '/*! Demo helper v1.0 */',
+      '// Calculate discounted price',
+      'function applyDiscount(price, percent) {',
+      '  const factor = 1 - (percent / 100);',
+      '  return Math.round(price * factor * 100) / 100;',
+      '}',
+      '',
+      'const finalPrice = applyDiscount(49.99, 15);',
+      'console.log("Final price:", finalPrice);'
+    ].join('\n');
+
+    function showStatus(kind, msg) {
+      statusEl.hidden = false;
+      statusEl.className = 'jm-status ' + kind;
+      statusEl.innerHTML = '';
+      statusEl.appendChild(el('i', {
+        class: 'bi ' + (kind === 'ok' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')
+      }));
+      statusEl.appendChild(el('span', { text: msg }));
+    }
+
+    function isWordChar(c) {
+      return /[A-Za-z0-9_$]/.test(c || '');
+    }
+
+    function minifyJs(src, keepLicense) {
+      var out = '';
+      var i = 0;
+      var len = src.length;
+      var pendingSpace = false;
+      var pendingNewline = false;
+
+      while (i < len) {
+        var ch = src[i];
+        var next = src[i + 1];
+
+        // Strings & template literals
+        if (ch === '"' || ch === "'" || ch === '`') {
+          if (pendingSpace && isWordChar(out[out.length - 1])) out += ' ';
+          pendingSpace = false;
+          pendingNewline = false;
+          var q = ch;
+          out += ch;
+          i++;
+          while (i < len) {
+            var c = src[i];
+            out += c;
+            if (c === '\\' && i + 1 < len) {
+              out += src[i + 1];
+              i += 2;
+              continue;
+            }
+            i++;
+            if (c === q) break;
+          }
+          continue;
+        }
+
+        // Single-line comment
+        if (ch === '/' && next === '/') {
+          var nl = src.indexOf('\n', i + 2);
+          i = nl === -1 ? len : nl;
+          pendingNewline = true;
+          continue;
+        }
+
+        // Block comment
+        if (ch === '/' && next === '*') {
+          var end = src.indexOf('*/', i + 2);
+          var comment = end === -1 ? src.slice(i) : src.slice(i, end + 2);
+          if (keepLicense && comment.indexOf('/*!') === 0) {
+            if (out && !out.endsWith('\n')) out += '\n';
+            out += comment + '\n';
+          }
+          i = end === -1 ? len : end + 2;
+          pendingSpace = true;
+          continue;
+        }
+
+        if (ch === '\n' || ch === '\r') {
+          pendingNewline = true;
+          i++;
+          continue;
+        }
+
+        if (ch === ' ' || ch === '\t') {
+          pendingSpace = true;
+          i++;
+          continue;
+        }
+
+        var prev = out[out.length - 1] || '';
+        if (pendingNewline) {
+          // Preserve newline when ASI could be affected
+          if (isWordChar(prev) && isWordChar(ch)) {
+            out += '\n';
+          } else if ((prev === ')' || prev === ']' || prev === '"' || prev === "'" || prev === '`') && isWordChar(ch)) {
+            out += '\n';
+          }
+        } else if (pendingSpace) {
+          if ((isWordChar(prev) && isWordChar(ch)) || (prev === '+' && ch === '+') || (prev === '-' && ch === '-')) {
+            out += ' ';
+          }
+        }
+
+        pendingSpace = false;
+        pendingNewline = false;
+        out += ch;
+        i++;
+      }
+
+      return out.trim();
+    }
+
+    function updateStats(input, output) {
+      statsEl.innerHTML = '';
+      if (!output) return;
+      var inBytes = new Blob([input]).size;
+      var outBytes = new Blob([output]).size;
+      var saved = Math.max(0, inBytes - outBytes);
+      var pct = inBytes > 0 ? ((saved / inBytes) * 100).toFixed(1) : '0.0';
+
+      [
+        ['bi-file-earmark', 'In: ' + Taste.bytes(inBytes)],
+        ['bi-file-earmark-zip', 'Out: ' + Taste.bytes(outBytes)],
+        ['bi-graph-down-arrow', 'Saved: ' + Taste.bytes(saved) + ' (' + pct + '%)']
+      ].forEach(function (item) {
+        statsEl.appendChild(el('span', { class: 'stat-chip' }, [
+          el('i', { class: 'bi ' + item[0] }),
+          el('strong', { text: item[1] })
+        ]));
+      });
+    }
+
+    function run() {
+      var raw = inputEl.value;
+      if (!raw.trim()) {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        return;
+      }
+      var min = minifyJs(raw, licenseEl.checked);
+      outputEl.value = min;
+      updateStats(raw, min);
+      showStatus('ok', 'JavaScript minified successfully.');
+      Taste.store.set(SAVE_KEY, { input: raw, license: licenseEl.checked });
+    }
+
+    var actions = {
+      minify: run,
+      copy: function () { Taste.copy(outputEl.value); },
+      download: function () {
+        outputEl.value
+          ? Taste.download('script.min.js', outputEl.value, 'text/javascript')
+          : Taste.toast('Nothing to download', 'info');
+      },
+      sample: function () { inputEl.value = SAMPLE; run(); },
+      clear: function () {
+        inputEl.value = '';
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        statusEl.hidden = true;
+        Taste.store.remove(SAVE_KEY);
+      }
+    };
+
+    Taste.on(root, 'click', '[data-act]', function (e, node) {
+      e.preventDefault();
+      if (actions[node.dataset.act]) actions[node.dataset.act]();
+    });
+
+    Taste.on(licenseEl, 'change', run);
+    Taste.dropzone(inputEl, function (text) { inputEl.value = text; run(); });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved) {
+      licenseEl.checked = saved.license !== false;
+      if (saved.input) { inputEl.value = saved.input; run(); }
+    }
+  };
+</script>
