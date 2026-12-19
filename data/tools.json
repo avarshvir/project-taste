@@ -824,7 +824,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "tailwind-color-picker",
@@ -835,7 +835,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "color-blindness-preview",
@@ -846,7 +846,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "accessibility-contrast-checker",
@@ -857,7 +857,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "markdown-preview",
