@@ -749,7 +749,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "css-clamp-generator",
@@ -760,7 +760,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "tailwind-playground",
@@ -771,7 +771,7 @@
       "badges": [
         "niche"
       ],
-      "status": "soon"
+      "status": "ready"
     },
     {
       "id": "hex-to-rgb",
