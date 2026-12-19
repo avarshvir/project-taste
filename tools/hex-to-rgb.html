@@ -1,0 +1,310 @@
+<!-- =========================================================================
+     Project Taste — tools/hex-to-rgb.html
+     Bidirectional HEX, RGB, HSL & CMYK color converter.
+     ========================================================================= -->
+
+<div class="tool-header">
+  <div class="tool-header-icon"><i class="bi bi-palette"></i></div>
+  <div class="tool-header-text">
+    <h1>HEX ↔ RGB</h1>
+    <p>Convert colors instantly between HEX, RGB, HSL, and CMYK with alpha support.</p>
+  </div>
+</div>
+
+<div class="tool-card-panel">
+  <div class="hr-top">
+    <div id="hr-swatch" class="hr-swatch"></div>
+    <div class="hr-controls">
+      <div class="toolbar" style="margin-bottom:var(--sp-2)">
+        <input id="hr-picker" type="color" value="#0284c7" class="hr-picker" aria-label="Pick color">
+        <button class="btn-taste btn-taste-secondary" data-act="random">
+          <i class="bi bi-shuffle"></i> Random
+        </button>
+        <button class="btn-taste btn-taste-ghost" data-act="reset">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+      </div>
+      <label class="field-label" for="hr-alpha" style="margin-bottom:4px">
+        Alpha: <strong id="hr-alpha-val">100%</strong>
+      </label>
+      <input id="hr-alpha" type="range" min="0" max="100" value="100" style="width:100%;accent-color:var(--accent)">
+    </div>
+  </div>
+
+  <div id="hr-status" class="hr-status" hidden></div>
+
+  <div class="hr-grid">
+    <div class="field">
+      <label class="field-label" for="hr-hex">HEX</label>
+      <div class="hr-input-row">
+        <input id="hr-hex" class="input-taste" type="text" value="#0284c7" spellcheck="false">
+        <button class="copy-inline" type="button" data-copy="hex" title="Copy HEX"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="hr-rgb">RGB / RGBA</label>
+      <div class="hr-input-row">
+        <input id="hr-rgb" class="input-taste" type="text" spellcheck="false">
+        <button class="copy-inline" type="button" data-copy="rgb" title="Copy RGB"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="hr-hsl">HSL / HSLA</label>
+      <div class="hr-input-row">
+        <input id="hr-hsl" class="input-taste" type="text" spellcheck="false">
+        <button class="copy-inline" type="button" data-copy="hsl" title="Copy HSL"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="hr-cmyk">CMYK</label>
+      <div class="hr-input-row">
+        <input id="hr-cmyk" class="input-taste" type="text" readonly spellcheck="false">
+        <button class="copy-inline" type="button" data-copy="cmyk" title="Copy CMYK"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hr-top {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: var(--sp-4);
+    align-items: center;
+    margin-bottom: var(--sp-4);
+  }
+  .hr-swatch {
+    width: 120px;
+    height: 96px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-xs);
+  }
+  .hr-picker {
+    width: 40px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  .hr-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-3);
+  }
+  .hr-input-row {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+  .hr-input-row input { font-family: var(--font-mono); }
+  .hr-status {
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+  }
+  @media (max-width: 640px) {
+    .hr-top, .hr-grid { grid-template-columns: 1fr; }
+    .hr-swatch { width: 100%; height: 72px; }
+  }
+</style>
+
+<script>
+  window.TasteTools = window.TasteTools || {};
+
+  window.TasteTools['hex-to-rgb'] = function (root, tool, Taste) {
+    'use strict';
+
+    var $ = Taste.$;
+    var swatchEl = $('#hr-swatch', root);
+    var pickerEl = $('#hr-picker', root);
+    var alphaEl = $('#hr-alpha', root);
+    var alphaValEl = $('#hr-alpha-val', root);
+    var statusEl = $('#hr-status', root);
+    var hexEl = $('#hr-hex', root);
+    var rgbEl = $('#hr-rgb', root);
+    var hslEl = $('#hr-hsl', root);
+    var cmykEl = $('#hr-cmyk', root);
+
+    var SAVE_KEY = 'tool:hex-to-rgb:state';
+    var state = { r: 2, g: 132, b: 199, a: 1 };
+
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+    function rgbToHex(r, g, b, a) {
+      var hex = '#' + [r, g, b].map(function (c) {
+        return clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0');
+      }).join('');
+      if (a < 1) {
+        hex += clamp(Math.round(a * 255), 0, 255).toString(16).padStart(2, '0');
+      }
+      return hex;
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var max = Math.max(r, g, b), min = Math.min(r, g, b);
+      var h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        var d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+      }
+      return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      s = clamp(s, 0, 100) / 100;
+      l = clamp(l, 0, 100) / 100;
+      var c = (1 - Math.abs(2 * l - 1)) * s;
+      var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      var m = l - c / 2;
+      var r = 0, g = 0, b = 0;
+      if (h < 60) { r = c; g = x; }
+      else if (h < 120) { r = x; g = c; }
+      else if (h < 180) { g = c; b = x; }
+      else if (h < 240) { g = x; b = c; }
+      else if (h < 300) { r = x; b = c; }
+      else { r = c; b = x; }
+      return {
+        r: Math.round((r + m) * 255),
+        g: Math.round((g + m) * 255),
+        b: Math.round((b + m) * 255)
+      };
+    }
+
+    function rgbToCmyk(r, g, b) {
+      var rf = r / 255, gf = g / 255, bf = b / 255;
+      var k = 1 - Math.max(rf, gf, bf);
+      if (k >= 1) return { c: 0, m: 0, y: 0, k: 100 };
+      return {
+        c: Math.round(((1 - rf - k) / (1 - k)) * 100),
+        m: Math.round(((1 - gf - k) / (1 - k)) * 100),
+        y: Math.round(((1 - bf - k) / (1 - k)) * 100),
+        k: Math.round(k * 100)
+      };
+    }
+
+    function render(skipField) {
+      var r = state.r, g = state.g, b = state.b, a = state.a;
+      var hsl = rgbToHsl(r, g, b);
+      var cmyk = rgbToCmyk(r, g, b);
+      var alphaStr = Number(a.toFixed(2));
+
+      swatchEl.style.background = 'rgba(' + r + ', ' + g + ', ' + b + ', ' + a + ')';
+      pickerEl.value = rgbToHex(r, g, b, 1);
+      alphaEl.value = Math.round(a * 100);
+      alphaValEl.textContent = Math.round(a * 100) + '%';
+
+      if (skipField !== 'hex') hexEl.value = rgbToHex(r, g, b, a);
+      if (skipField !== 'rgb') {
+        rgbEl.value = a < 1
+          ? 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alphaStr + ')'
+          : 'rgb(' + r + ', ' + g + ', ' + b + ')';
+      }
+      if (skipField !== 'hsl') {
+        hslEl.value = a < 1
+          ? 'hsla(' + hsl.h + ', ' + hsl.s + '%, ' + hsl.l + '%, ' + alphaStr + ')'
+          : 'hsl(' + hsl.h + ', ' + hsl.s + '%, ' + hsl.l + '%)';
+      }
+      cmykEl.value = 'cmyk(' + cmyk.c + '%, ' + cmyk.m + '%, ' + cmyk.y + '%, ' + cmyk.k + '%)';
+
+      statusEl.hidden = true;
+      Taste.store.set(SAVE_KEY, state);
+    }
+
+    function showErr(msg) {
+      statusEl.hidden = false;
+      statusEl.textContent = msg;
+    }
+
+    Taste.on(hexEl, 'input', function () {
+      var s = hexEl.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{3}$/.test(s)) {
+        s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+      }
+      if (/^[0-9a-fA-F]{6}$/.test(s)) {
+        var n = parseInt(s, 16);
+        state.r = (n >> 16) & 255; state.g = (n >> 8) & 255; state.b = n & 255;
+        render('hex');
+      } else if (/^[0-9a-fA-F]{8}$/.test(s)) {
+        state.r = parseInt(s.slice(0, 2), 16);
+        state.g = parseInt(s.slice(2, 4), 16);
+        state.b = parseInt(s.slice(4, 6), 16);
+        state.a = parseInt(s.slice(6, 8), 16) / 255;
+        render('hex');
+      } else {
+        showErr('Enter a valid 3-, 6-, or 8-digit HEX value.');
+      }
+    });
+
+    Taste.on(rgbEl, 'input', function () {
+      var m = rgbEl.value.trim().match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+      if (!m) { showErr('Expected rgb(r, g, b) or rgba(r, g, b, a).'); return; }
+      state.r = clamp(Number(m[1]), 0, 255);
+      state.g = clamp(Number(m[2]), 0, 255);
+      state.b = clamp(Number(m[3]), 0, 255);
+      if (m[4] !== undefined) state.a = clamp(Number(m[4]), 0, 1);
+      render('rgb');
+    });
+
+    Taste.on(hslEl, 'input', function () {
+      var m = hslEl.value.trim().match(/^hsla?\(\s*(-?\d+)\s*,\s*(\d+)%\s*,\s*(\d+)%(?:\s*,\s*([\d.]+))?\s*\)$/i);
+      if (!m) { showErr('Expected hsl(h, s%, l%) or hsla(h, s%, l%, a).'); return; }
+      var rgb = hslToRgb(Number(m[1]), Number(m[2]), Number(m[3]));
+      state.r = rgb.r; state.g = rgb.g; state.b = rgb.b;
+      if (m[4] !== undefined) state.a = clamp(Number(m[4]), 0, 1);
+      render('hsl');
+    });
+
+    Taste.on(pickerEl, 'input', function () {
+      var n = parseInt(pickerEl.value.slice(1), 16);
+      state.r = (n >> 16) & 255; state.g = (n >> 8) & 255; state.b = n & 255;
+      render();
+    });
+
+    Taste.on(alphaEl, 'input', function () {
+      state.a = Number(alphaEl.value) / 100;
+      render();
+    });
+
+    Taste.on(root, 'click', '[data-copy]', function (e, btn) {
+      var map = { hex: hexEl.value, rgb: rgbEl.value, hsl: hslEl.value, cmyk: cmykEl.value };
+      Taste.copy(map[btn.dataset.copy] || '');
+    });
+
+    Taste.on(root, 'click', '[data-act]', function (e, btn) {
+      e.preventDefault();
+      if (btn.dataset.act === 'random') {
+        state = {
+          r: Math.floor(Math.random() * 256),
+          g: Math.floor(Math.random() * 256),
+          b: Math.floor(Math.random() * 256),
+          a: 1
+        };
+        render();
+      } else if (btn.dataset.act === 'reset') {
+        state = { r: 2, g: 132, b: 199, a: 1 };
+        Taste.store.remove(SAVE_KEY);
+        render();
+      }
+    });
+
+    var saved = Taste.store.get(SAVE_KEY, null);
+    if (saved && typeof saved.r === 'number') state = saved;
+    render();
+  };
+</script>
